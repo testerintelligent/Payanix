@@ -68,6 +68,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
         ...ratingFields.map(
           ({ key, label }) => [label, viewing[key] ?? "-"] as [string, React.ReactNode]
         ),
+        ["Overall Feedback", viewing.overallFeedback || "-"],
         ["Area of Improvement", viewing.areaOfImprovement || "-"],
       ]
     : [];
@@ -98,6 +99,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
                   {label}
                 </TableCell>
               ))}
+              <TableCell sx={{ fontWeight: 700 }}>Overall Feedback</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Area of Improvement</TableCell>
               <TableCell sx={{ fontWeight: 700 }} align="center">
                 Actions
@@ -107,7 +109,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
           <TableBody>
             {records.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
+                <TableCell colSpan={8 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
                   No PRISM entries yet
                 </TableCell>
               </TableRow>
@@ -124,6 +126,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
                       {r[key] ?? "-"}
                     </TableCell>
                   ))}
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{r.overallFeedback || "-"}</TableCell>
                   <TableCell
                     sx={{
                       minWidth: 200,

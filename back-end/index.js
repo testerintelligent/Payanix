@@ -309,6 +309,7 @@ const prismSchema = new mongoose.Schema({
   sentenceFormation: { type: Number, min: 1, max: 5, required: true },
   grammar: { type: Number, min: 1, max: 5, required: true },
   pronunciation: { type: Number, min: 1, max: 5, required: true },
+  overallFeedback: { type: String, enum: ['Good', 'Need Improvement'], required: true },
   areaOfImprovement: { type: String, trim: true, maxlength: 2000, default: '' },
 }, { timestamps: true });
 const Prism = prismConnection.model('Prism', prismSchema, 'prism');
@@ -326,7 +327,7 @@ const parsePrismBody = (body) => {
   }
   const {
     sessionDate, presenterName, mentorName, activityType, attendance,
-    confidence, clarity, sentenceFormation, grammar, pronunciation, areaOfImprovement,
+    confidence, clarity, sentenceFormation, grammar, pronunciation, overallFeedback, areaOfImprovement,
   } = body;
   const ratings = { confidence, clarity, sentenceFormation, grammar, pronunciation };
   for (const [field, value] of Object.entries(ratings)) {
@@ -335,7 +336,7 @@ const parsePrismBody = (body) => {
     }
   }
   return {
-    data: { sessionDate, presenterName, mentorName, activityType, attendance, ...ratings, areaOfImprovement },
+    data: { sessionDate, presenterName, mentorName, activityType, attendance, ...ratings, overallFeedback, areaOfImprovement },
   };
 };
 

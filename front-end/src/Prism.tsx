@@ -6,6 +6,7 @@ import {
   PrismRecord,
   activityTypes,
   attendanceOptions,
+  overallFeedbackOptions,
   ratingFields,
   ratingOptions,
 } from "./prismShared";
@@ -29,6 +30,7 @@ const emptyForm = (): PrismRecord => ({
   sentenceFormation: "",
   grammar: "",
   pronunciation: "",
+  overallFeedback: "",
   areaOfImprovement: "",
 });
 
@@ -37,6 +39,7 @@ const toFormValues = (r: PrismRecord): PrismRecord => ({
   ...emptyForm(),
   ...r,
   sessionDate: r.sessionDate ? r.sessionDate.slice(0, 10) : today(),
+  overallFeedback: r.overallFeedback ?? "",
   areaOfImprovement: r.areaOfImprovement ?? "",
   ...Object.fromEntries(
     ratingFields.map(({ key }) => [key, r[key] == null ? "" : String(r[key])])
@@ -73,7 +76,8 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
     form.mentorName.trim() &&
     form.activityType &&
     form.attendance &&
-    ratingFields.every(({ key }) => form[key] !== "");
+    ratingFields.every(({ key }) => form[key] !== "") &&
+    form.overallFeedback;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +90,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
       mentorName: form.mentorName.trim(),
       activityType: form.activityType,
       attendance: form.attendance,
+      overallFeedback: form.overallFeedback,
       areaOfImprovement: form.areaOfImprovement.trim(),
       ...Object.fromEntries(ratingFields.map(({ key }) => [key, Number(form[key])])),
     };
@@ -212,6 +217,20 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
               ))}
             </TextField>
           ))}
+          <TextField
+            select
+            label="Overall Feedback"
+            size="small"
+            required
+            value={form.overallFeedback}
+            onChange={handleChange("overallFeedback")}
+          >
+            {overallFeedbackOptions.map((o) => (
+              <MenuItem key={o} value={o}>
+                {o}
+              </MenuItem>
+            ))}
+          </TextField>
         </Box>
 
         <TextField
