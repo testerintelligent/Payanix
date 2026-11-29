@@ -111,9 +111,8 @@ const withEmpId = async (data, existing) => {
 };
 
 // Login Endpoint
-// No user database exists yet, so credentials are validated against a single
-// configurable demo account (defaults to demo/1234, matching the front-end's
-// pre-filled login form) rather than a per-user lookup.
+// Credentials are validated against the configurable demo account (defaults to
+// demo/1234, always role "Admin") or a user from the "registeredUser" collection.
 const DEMO_LOGIN_ID = process.env.DEMO_LOGIN_ID || 'demo';
 const DEMO_LOGIN_PASSWORD = process.env.DEMO_LOGIN_PASSWORD || '1234';
 
@@ -125,12 +124,16 @@ app.post('/api/login', async (req, res) => {
     return res.status(400).json({ error: 'Login ID and password are required.' });
   }
   if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
-    return res.json({ success: true, message: 'Login successful.' });
+    return res.json({ success: true, message: 'Login successful.', role: 'Admin' });
   }
   try {
     const user = await RegisteredUser.findOne({ email: String(loginId).trim().toLowerCase() });
     if (user && (await verifyPassword(String(password), user.passwordHash))) {
-      return res.json({ success: true, message: 'Login successful.' });
+      return res.json({
+        success: true,
+        message: 'Login successful.',
+        role: USER_ROLES.includes(user.role) ? user.role : 'User',
+      });
     }
     res.status(401).json({ error: 'Invalid login ID or password.' });
   } catch (err) {
@@ -140,10 +143,13 @@ app.post('/api/login', async (req, res) => {
 
 // Registered User Schema (stored in the "registeredUser" collection)
 const crypto = require('crypto');
+// "Admin" can access every page; "User" can only access the form entry pages.
+const USER_ROLES = ['Admin', 'User'];
 const registeredUserSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
+    role: { type: String, enum: USER_ROLES, default: 'User' },
   },
   { timestamps: true }
 );
@@ -191,11 +197,12 @@ app.post('/api/register', async (req, res) => {
       return res.status(409).json({ error: 'An account with this email ID already exists.' });
     }
     const passwordHash = await hashPassword(String(password));
-    const user = await RegisteredUser.create({ email: normalizedEmail, passwordHash });
+    // Sign-up always creates a "User"; any role sent by the client is ignored.
+    const user = await RegisteredUser.create({ email: normalizedEmail, passwordHash, role: 'User' });
     res.status(201).json({
       success: true,
       message: 'User registered successfully.',
-      user: { id: user._id, email: user.email, createdAt: user.createdAt },
+      user: { id: user._id, email: user.email, role: user.role, createdAt: user.createdAt },
     });
   } catch (err) {
     if (err && err.code === 11000) {
@@ -525,6 +532,10 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         message:
  *           type: string
  *           example: Login successful.
+ *         role:
+ *           type: string
+ *           enum: [Admin, User]
+ *           example: Admin
  */
 
 /**
@@ -558,7 +569,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/register:
  *   post:
  *     summary: Sign up a new user
- *     description: Creates a user in the "registeredUser" collection. The password is stored as a salted scrypt hash.
+ *     description: Creates a user in the "registeredUser" collection with role "User" (any role in the request is ignored). The password is stored as a salted scrypt hash.
  *     tags: [Auth]
  *     requestBody:
  *       required: true

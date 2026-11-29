@@ -23,8 +23,10 @@ import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 const DEFAULT_LOGIN_ID = "demo";
 const DEFAULT_PASSWORD = "1234";
 
+export type UserRole = "Admin" | "User";
+
 interface LoginProps {
-  onLogin: () => void;
+  onLogin: (role: UserRole) => void;
 }
 
 function Login({ onLogin }: LoginProps) {
@@ -106,11 +108,11 @@ function Login({ onLogin }: LoginProps) {
     setError("");
     setLoading(true);
     try {
-      await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/login`, {
+      const res = await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/login`, {
         loginId,
         password,
       });
-      onLogin();
+      onLogin(res.data?.role === "Admin" ? "Admin" : "User");
     } catch (err) {
       setLoading(false);
       setError("Invalid login ID or password.");
