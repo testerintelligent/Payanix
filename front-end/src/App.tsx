@@ -38,6 +38,7 @@ import DownloadIcon from "@mui/icons-material/Download";
 import LogoutIcon from "@mui/icons-material/Logout";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
+import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { exportToExcel } from "./exportToExcel";
 import Login, { UserRole } from "./Login";
 import ExecutiveDashboard from "./ExecutiveDashboard";
@@ -46,6 +47,7 @@ import CandidateSummary from "./CandidateSummary";
 import SelectedCandidates from "./SelectedCandidates";
 import Prism from "./Prism";
 import PrismSummary from "./PrismSummary";
+import UserAccess from "./UserAccess";
 import { PrismRecord } from "./prismShared";
 import { useElementHeight } from "./useElementHeight";
 import "./App.css";
@@ -100,7 +102,7 @@ function App() {
     projectName: projectNameOptions[0],
   });
   const [editId, setEditId] = useState<string | null>(null);
-  const [section, setSection] = useState<"home" | "training" | "hiring" | "onboarding" | "prism">(
+  const [section, setSection] = useState<"home" | "training" | "hiring" | "onboarding" | "prism" | "userAccess">(
     "home"
   );
   const [showHome, setShowHome] = useState(true);
@@ -114,6 +116,7 @@ function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
+  const [showUserAccess, setShowUserAccess] = useState(false);
   // PRISM record being edited in the PRISM form (null = creating a new entry).
   const [editingPrism, setEditingPrism] = useState<PrismRecord | null>(null);
 
@@ -397,6 +400,7 @@ function App() {
     setShowOnboarding(false);
     setShowPrism(false);
     setShowPrismSummary(false);
+    setShowUserAccess(false);
   };
 
   const handleGoHome = () => {
@@ -528,6 +532,19 @@ function App() {
         resetViews();
         setSection("prism");
         setShowPrismSummary(true);
+      },
+    },
+    {
+      key: "userAccess",
+      adminOnly: true,
+      label: "User Access",
+      icon: <ManageAccountsIcon />,
+      active: showUserAccess,
+      section: "userAccess" as const,
+      onClick: () => {
+        resetViews();
+        setSection("userAccess");
+        setShowUserAccess(true);
       },
     },
   ];
@@ -860,6 +877,61 @@ function App() {
                       Open the PRISM workspace
                     </Typography>
                   </Box>
+                  {isAdmin && (
+                  <Box
+                    onClick={() => {
+                      resetViews();
+                      setSection("userAccess");
+                      setShowUserAccess(true);
+                    }}
+                    sx={{
+                      cursor: "pointer",
+                      background: "#ffffff",
+                      borderRadius: 4,
+                      border: "1px solid #E7E3F1",
+                      boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
+                      p: 5.2,
+                      textAlign: "center",
+                      animation:
+                        "zoomInCard 1s ease-out 0.6s backwards",
+                      transition:
+                        "transform 0.15s ease, box-shadow 0.15s ease",
+                      "&:hover": {
+                        transform: "translateY(-4px) scale(1.05)",
+                        boxShadow: "0 8px 28px rgba(104, 70, 198, 0.18)",
+                      },
+                    }}
+                  >
+                    <Avatar
+                      sx={{
+                        bgcolor: "#F0EBFB",
+                        color: "#6846C6",
+                        width: 73,
+                        height: 73,
+                        mx: "auto",
+                        mb: 2,
+                      }}
+                    >
+                      <ManageAccountsIcon sx={{ fontSize: 31 }} />
+                    </Avatar>
+                    <Typography
+                      variant="h6"
+                      sx={{
+                        fontWeight: 700,
+                        color: "#1B1339",
+                        fontSize: "1.625rem",
+                      }}
+                    >
+                      User Access
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                    >
+                      View registered users and roles
+                    </Typography>
+                  </Box>
+                  )}
                 </Box>
               </Box>
             </Box>
@@ -883,6 +955,7 @@ function App() {
               }}
             />
           )}
+          {isAdmin && showUserAccess && <UserAccess />}
           {isAdmin && showOnboarding && (
             <Typography
               variant="h6"

@@ -178,6 +178,23 @@ const verifyPassword = (password, stored) =>
     });
   });
 
+// User Access: list of registered users and their roles (password hashes are never returned).
+app.get('/api/registered-users', async (req, res) => {
+  try {
+    const users = await RegisteredUser.find({}, { email: 1, role: 1, createdAt: 1 }).sort({ createdAt: -1 });
+    res.json(
+      users.map((u) => ({
+        _id: u._id,
+        email: u.email,
+        role: USER_ROLES.includes(u.role) ? u.role : 'User',
+        createdAt: u.createdAt,
+      }))
+    );
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load registered users.' });
+  }
+});
+
 // Sign-up Endpoint
 app.post('/api/register', async (req, res) => {
   const { email, password } = req.body || {};
@@ -562,6 +579,18 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         description: Login ID and/or password missing from the request body
  *       401:
  *         description: Invalid login ID or password
+ */
+
+/**
+ * @swagger
+ * /api/registered-users:
+ *   get:
+ *     summary: List registered users and their roles
+ *     description: Returns every user in the "registeredUser" collection (email, role, createdAt), newest first. Password hashes are never included.
+ *     tags: [Auth]
+ *     responses:
+ *       200:
+ *         description: List of registered users
  */
 
 /**
