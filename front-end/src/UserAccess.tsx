@@ -3,7 +3,14 @@ import axios from "axios";
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
   MenuItem,
   Paper,
   Select,
@@ -14,8 +21,10 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import DeleteIcon from "@mui/icons-material/Delete";
 
 type Role = "Admin" | "User";
 const ROLES: Role[] = ["Admin", "User"];
@@ -44,6 +53,30 @@ const UserAccess: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<RegisteredUser | null>(null);
+  const [deleteInProgress, setDeleteInProgress] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleting) return;
+    const user = deleting;
+    setDeleteInProgress(true);
+    setError(null);
+    try {
+      await axios.delete(
+        `${process.env.REACT_APP_API_BASE_URL}/api/registered-users/${user._id}`
+      );
+      setUsers((list) => list.filter((u) => u._id !== user._id));
+      setNotice(`${user.email} was deleted.`);
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? (err.response?.data as { error?: string } | undefined)?.error
+        : undefined;
+      setError(message || `Could not delete ${user.email}.`);
+    } finally {
+      setDeleteInProgress(false);
+      setDeleting(null);
+    }
+  };
 
   const handleRoleChange = async (user: RegisteredUser, role: Role) => {
     if (role === user.role) return;
@@ -96,18 +129,21 @@ const UserAccess: React.FC = () => {
               <TableCell sx={{ fontWeight: 700 }}>Email ID</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Registered On</TableCell>
+              <TableCell sx={{ fontWeight: 700 }} align="center">
+                Actions
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={4} align="center">
+                <TableCell colSpan={5} align="center">
                   <CircularProgress size={24} sx={{ color: "#6846C6" }} />
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} align="center" sx={{ color: "#6B7280" }}>
+                <TableCell colSpan={5} align="center" sx={{ color: "#6B7280" }}>
                   No registered users yet
                 </TableCell>
               </TableRow>
@@ -147,12 +183,58 @@ const UserAccess: React.FC = () => {
                     </Box>
                   </TableCell>
                   <TableCell>{formatDate(u.createdAt)}</TableCell>
+                  <TableCell align="center">
+                    <Tooltip title="Delete user">
+                      <span>
+                        <IconButton
+                          size="small"
+                          aria-label={`Delete ${u.email}`}
+                          onClick={() => setDeleting(u)}
+                          disabled={savingId === u._id}
+                          sx={{ color: "#D32F2F" }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  </TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
       </TableContainer>
+
+      <Dialog
+        open={Boolean(deleting)}
+        onClose={() => !deleteInProgress && setDeleting(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>Delete user?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            <strong>{deleting?.email}</strong> will be removed and will no longer be able
+            to log in. This cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleting(null)} disabled={deleteInProgress}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleConfirmDelete}
+            color="error"
+            variant="contained"
+            disabled={deleteInProgress}
+            startIcon={
+              deleteInProgress ? <CircularProgress size={16} color="inherit" /> : <DeleteIcon />
+            }
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Snackbar
         open={Boolean(notice)}

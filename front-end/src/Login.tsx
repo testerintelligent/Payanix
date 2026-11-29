@@ -20,9 +20,6 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 
-const DEFAULT_LOGIN_ID = "demo";
-const DEFAULT_PASSWORD = "1234";
-
 export type UserRole = "Admin" | "User";
 
 interface LoginProps {
@@ -30,8 +27,8 @@ interface LoginProps {
 }
 
 function Login({ onLogin }: LoginProps) {
-  const [loginId, setLoginId] = useState(DEFAULT_LOGIN_ID);
-  const [password, setPassword] = useState(DEFAULT_PASSWORD);
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -98,8 +95,8 @@ function Login({ onLogin }: LoginProps) {
   }, []);
 
   const handleReset = () => {
-    setLoginId(DEFAULT_LOGIN_ID);
-    setPassword(DEFAULT_PASSWORD);
+    setLoginId("");
+    setPassword("");
     setError("");
   };
 

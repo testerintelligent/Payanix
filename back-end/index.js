@@ -219,6 +219,22 @@ app.patch('/api/registered-users/:id/role', async (req, res) => {
   }
 });
 
+// User Access: delete a registered user.
+app.delete('/api/registered-users/:id', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid user id.' });
+  }
+  try {
+    const user = await RegisteredUser.findByIdAndDelete(req.params.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ success: true, message: 'User deleted.', _id: user._id, email: user.email });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete user.' });
+  }
+});
+
 // Sign-up Endpoint
 app.post('/api/register', async (req, res) => {
   const { email, password } = req.body || {};
@@ -645,6 +661,27 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         description: Role updated; returns the user (without password hash)
  *       400:
  *         description: Invalid role or user id
+ *       404:
+ *         description: User not found
+ */
+
+/**
+ * @swagger
+ * /api/registered-users/{id}:
+ *   delete:
+ *     summary: Delete a registered user
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: User deleted
+ *       400:
+ *         description: Invalid user id
  *       404:
  *         description: User not found
  */
