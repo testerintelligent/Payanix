@@ -195,6 +195,30 @@ app.get('/api/registered-users', async (req, res) => {
   }
 });
 
+// User Access: change a registered user's role.
+app.patch('/api/registered-users/:id/role', async (req, res) => {
+  const { role } = req.body || {};
+  if (!USER_ROLES.includes(role)) {
+    return res.status(400).json({ error: `Role must be one of: ${USER_ROLES.join(', ')}.` });
+  }
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid user id.' });
+  }
+  try {
+    const user = await RegisteredUser.findByIdAndUpdate(
+      req.params.id,
+      { role },
+      { new: true, runValidators: true, projection: { email: 1, role: 1, createdAt: 1 } }
+    );
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ _id: user._id, email: user.email, role: user.role, createdAt: user.createdAt });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update role.' });
+  }
+});
+
 // Sign-up Endpoint
 app.post('/api/register', async (req, res) => {
   const { email, password } = req.body || {};
@@ -591,6 +615,38 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     responses:
  *       200:
  *         description: List of registered users
+ */
+
+/**
+ * @swagger
+ * /api/registered-users/{id}/role:
+ *   patch:
+ *     summary: Change a registered user's role
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [role]
+ *             properties:
+ *               role:
+ *                 type: string
+ *                 enum: [Admin, User]
+ *     responses:
+ *       200:
+ *         description: Role updated; returns the user (without password hash)
+ *       400:
+ *         description: Invalid role or user id
+ *       404:
+ *         description: User not found
  */
 
 /**

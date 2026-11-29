@@ -3,9 +3,11 @@ import axios from "axios";
 import {
   Alert,
   Box,
-  Chip,
   CircularProgress,
+  MenuItem,
   Paper,
+  Select,
+  Snackbar,
   Table,
   TableBody,
   TableCell,
@@ -15,10 +17,13 @@ import {
   Typography,
 } from "@mui/material";
 
+type Role = "Admin" | "User";
+const ROLES: Role[] = ["Admin", "User"];
+
 interface RegisteredUser {
   _id: string;
   email: string;
-  role: "Admin" | "User";
+  role: Role;
   createdAt?: string;
 }
 
@@ -37,6 +42,31 @@ const UserAccess: React.FC = () => {
   const [users, setUsers] = useState<RegisteredUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const handleRoleChange = async (user: RegisteredUser, role: Role) => {
+    if (role === user.role) return;
+    setSavingId(user._id);
+    setError(null);
+    try {
+      const res = await axios.patch<RegisteredUser>(
+        `${process.env.REACT_APP_API_BASE_URL}/api/registered-users/${user._id}/role`,
+        { role }
+      );
+      setUsers((list) =>
+        list.map((u) => (u._id === user._id ? { ...u, role: res.data.role } : u))
+      );
+      setNotice(`${user.email} is now ${res.data.role}.`);
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? (err.response?.data as { error?: string } | undefined)?.error
+        : undefined;
+      setError(message || `Could not change the role of ${user.email}.`);
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   useEffect(() => {
     axios
@@ -87,15 +117,34 @@ const UserAccess: React.FC = () => {
                   <TableCell>{i + 1}</TableCell>
                   <TableCell>{u.email}</TableCell>
                   <TableCell>
-                    <Chip
-                      label={u.role}
-                      size="small"
-                      sx={
-                        u.role === "Admin"
-                          ? { bgcolor: "#6846C6", color: "#fff", fontWeight: 600 }
-                          : { bgcolor: "#F0EBFB", color: "#6846C6", fontWeight: 600 }
-                      }
-                    />
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Select
+                        size="small"
+                        value={u.role}
+                        disabled={savingId === u._id}
+                        onChange={(e) => handleRoleChange(u, e.target.value as Role)}
+                        inputProps={{ "aria-label": `Role for ${u.email}` }}
+                        sx={{
+                          minWidth: 120,
+                          fontWeight: 600,
+                          color: u.role === "Admin" ? "#fff" : "#6846C6",
+                          bgcolor: u.role === "Admin" ? "#6846C6" : "#F0EBFB",
+                          "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+                          "& .MuiSvgIcon-root": {
+                            color: u.role === "Admin" ? "#fff" : "#6846C6",
+                          },
+                        }}
+                      >
+                        {ROLES.map((r) => (
+                          <MenuItem key={r} value={r}>
+                            {r}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                      {savingId === u._id && (
+                        <CircularProgress size={18} sx={{ color: "#6846C6" }} />
+                      )}
+                    </Box>
                   </TableCell>
                   <TableCell>{formatDate(u.createdAt)}</TableCell>
                 </TableRow>
@@ -104,6 +153,17 @@ const UserAccess: React.FC = () => {
           </TableBody>
         </Table>
       </TableContainer>
+
+      <Snackbar
+        open={Boolean(notice)}
+        autoHideDuration={3000}
+        onClose={() => setNotice(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert severity="success" variant="filled" onClose={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };
