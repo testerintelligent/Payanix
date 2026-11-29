@@ -318,7 +318,7 @@ function Login({ onLogin }: LoginProps) {
           <Box component="form" onSubmit={handleSubmit} noValidate>
             <TextField
               fullWidth
-              label="Login ID"
+              label="Login ID / Email ID"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
               margin="normal"

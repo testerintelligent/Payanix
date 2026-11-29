@@ -117,15 +117,25 @@ const withEmpId = async (data, existing) => {
 const DEMO_LOGIN_ID = process.env.DEMO_LOGIN_ID || 'demo';
 const DEMO_LOGIN_PASSWORD = process.env.DEMO_LOGIN_PASSWORD || '1234';
 
+// Accepts either the demo account or a user from the "registeredUser"
+// collection (login ID = the email ID used at sign-up).
 app.post('/api/login', async (req, res) => {
   const { loginId, password } = req.body || {};
   if (!loginId || !password) {
     return res.status(400).json({ error: 'Login ID and password are required.' });
   }
-  if (loginId !== DEMO_LOGIN_ID || password !== DEMO_LOGIN_PASSWORD) {
-    return res.status(401).json({ error: 'Invalid login ID or password.' });
+  if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
+    return res.json({ success: true, message: 'Login successful.' });
   }
-  res.json({ success: true, message: 'Login successful.' });
+  try {
+    const user = await RegisteredUser.findOne({ email: String(loginId).trim().toLowerCase() });
+    if (user && (await verifyPassword(String(password), user.passwordHash))) {
+      return res.json({ success: true, message: 'Login successful.' });
+    }
+    res.status(401).json({ error: 'Invalid login ID or password.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Login failed.' });
+  }
 });
 
 // Registered User Schema (stored in the "registeredUser" collection)
@@ -147,6 +157,18 @@ const hashPassword = (password) =>
     crypto.scrypt(password, salt, 64, (err, key) => {
       if (err) return reject(err);
       resolve(`${salt}:${key.toString('hex')}`);
+    });
+  });
+
+// Checks a plain password against a stored "salt:hash" scrypt value.
+const verifyPassword = (password, stored) =>
+  new Promise((resolve, reject) => {
+    const [salt, hashHex] = String(stored || '').split(':');
+    if (!salt || !hashHex) return resolve(false);
+    const expected = Buffer.from(hashHex, 'hex');
+    crypto.scrypt(password, salt, expected.length, (err, key) => {
+      if (err) return reject(err);
+      resolve(key.length === expected.length && crypto.timingSafeEqual(key, expected));
     });
   });
 
@@ -509,8 +531,8 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * @swagger
  * /api/login:
  *   post:
- *     summary: Log in with the demo credentials
- *     description: Validates loginId/password against the demo account (default login ID "demo", password "1234", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables). No session or token is issued; the front-end treats a 200 response as authenticated.
+ *     summary: Log in with the demo credentials or a registered user
+ *     description: Validates loginId/password against the demo account (default login ID "demo", password "1234", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. No session or token is issued; the front-end treats a 200 response as authenticated.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
