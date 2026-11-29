@@ -128,6 +128,61 @@ app.post('/api/login', async (req, res) => {
   res.json({ success: true, message: 'Login successful.' });
 });
 
+// Registered User Schema (stored in the "registeredUser" collection)
+const crypto = require('crypto');
+const registeredUserSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+const RegisteredUser = mongoose.model('RegisteredUser', registeredUserSchema, 'registeredUser');
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const hashPassword = (password) =>
+  new Promise((resolve, reject) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    crypto.scrypt(password, salt, 64, (err, key) => {
+      if (err) return reject(err);
+      resolve(`${salt}:${key.toString('hex')}`);
+    });
+  });
+
+// Sign-up Endpoint
+app.post('/api/register', async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email ID and password are required.' });
+  }
+  const normalizedEmail = String(email).trim().toLowerCase();
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    return res.status(400).json({ error: 'Please enter a valid email ID.' });
+  }
+  if (String(password).length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  }
+  try {
+    const existing = await RegisteredUser.findOne({ email: normalizedEmail });
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email ID already exists.' });
+    }
+    const passwordHash = await hashPassword(String(password));
+    const user = await RegisteredUser.create({ email: normalizedEmail, passwordHash });
+    res.status(201).json({
+      success: true,
+      message: 'User registered successfully.',
+      user: { id: user._id, email: user.email, createdAt: user.createdAt },
+    });
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return res.status(409).json({ error: 'An account with this email ID already exists.' });
+    }
+    res.status(500).json({ error: 'Failed to register user.' });
+  }
+});
+
 // CRUD Endpoints
 app.get('/api/trainings', async (req, res) => {
   const trainings = await Training.find();
@@ -474,6 +529,39 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         description: Login ID and/or password missing from the request body
  *       401:
  *         description: Invalid login ID or password
+ */
+
+/**
+ * @swagger
+ * /api/register:
+ *   post:
+ *     summary: Sign up a new user
+ *     description: Creates a user in the "registeredUser" collection. The password is stored as a salted scrypt hash.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, password]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: user@example.com
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 minLength: 6
+ *                 example: secret123
+ *     responses:
+ *       201:
+ *         description: User registered successfully
+ *       400:
+ *         description: Missing or invalid email ID / password
+ *       409:
+ *         description: An account with this email ID already exists
  */
 
 /**

@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
@@ -33,6 +34,62 @@ function Login({ onLogin }: LoginProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
+
+  // Sign-up form state
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [signupLoading, setSignupLoading] = useState(false);
+  const [signupError, setSignupError] = useState("");
+  const [signupSuccess, setSignupSuccess] = useState("");
+
+  const openSignup = () => {
+    setSignupEmail("");
+    setSignupPassword("");
+    setSignupError("");
+    setSignupSuccess("");
+    setShowSignupPassword(false);
+    setMode("signup");
+  };
+
+  const handleSignupCancel = () => {
+    setSignupEmail("");
+    setSignupPassword("");
+    setSignupError("");
+    setMode("login");
+  };
+
+  const handleSignupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSignupError("");
+    setSignupSuccess("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail.trim())) {
+      setSignupError("Please enter a valid email ID.");
+      return;
+    }
+    if (signupPassword.length < 6) {
+      setSignupError("Password must be at least 6 characters.");
+      return;
+    }
+    setSignupLoading(true);
+    try {
+      await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/register`, {
+        email: signupEmail.trim(),
+        password: signupPassword,
+      });
+      setSignupSuccess("Account created successfully.");
+      setSignupEmail("");
+      setSignupPassword("");
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? (err.response?.data as { error?: string } | undefined)?.error
+        : undefined;
+      setSignupError(message || "Sign up failed. Please try again.");
+    } finally {
+      setSignupLoading(false);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -158,10 +215,106 @@ function Login({ onLogin }: LoginProps) {
               Welcome Expleon
             </Typography>
             <Typography variant="body2" sx={{ color: "#6B7280", mt: 0.5 }}>
-              Sign in to continue
+              {mode === "login" ? "Sign in to continue" : "Create a new account"}
             </Typography>
           </Box>
 
+          {mode === "signup" ? (
+          <Box component="form" onSubmit={handleSignupSubmit} noValidate>
+            <TextField
+              fullWidth
+              label="Email ID"
+              type="email"
+              value={signupEmail}
+              onChange={(e) => setSignupEmail(e.target.value)}
+              margin="normal"
+              autoFocus
+              disabled={signupLoading}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <EmailOutlinedIcon sx={{ color: "#9B8FC7" }} />
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <TextField
+              fullWidth
+              label="Password"
+              type={showSignupPassword ? "text" : "password"}
+              value={signupPassword}
+              onChange={(e) => setSignupPassword(e.target.value)}
+              margin="normal"
+              disabled={signupLoading}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LockOutlinedIcon sx={{ color: "#9B8FC7" }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      aria-label={showSignupPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowSignupPassword((s) => !s)}
+                      edge="end"
+                      size="small"
+                    >
+                      {showSignupPassword ? (
+                        <VisibilityOff fontSize="small" />
+                      ) : (
+                        <Visibility fontSize="small" />
+                      )}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+
+            <Typography
+              variant="body2"
+              sx={{
+                color: signupError ? "#D32F2F" : "#2E7D32",
+                mt: 1,
+                minHeight: 20,
+                textAlign: "center",
+              }}
+            >
+              {signupError || signupSuccess}
+            </Typography>
+
+            <Box sx={{ display: "flex", gap: 1.5, mt: 1 }}>
+              <Button
+                type="button"
+                fullWidth
+                variant="outlined"
+                disabled={signupLoading}
+                onClick={handleSignupCancel}
+                sx={{ borderColor: "#D9D2EC", color: "#4A5568", py: 1.2 }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                disabled={signupLoading || !signupEmail || !signupPassword}
+                sx={{
+                  background: "#6846C6",
+                  py: 1.2,
+                  minHeight: 44,
+                  "&:hover": { background: "#4E2FA8" },
+                }}
+              >
+                {signupLoading ? (
+                  <CircularProgress size={22} sx={{ color: "#fff" }} />
+                ) : (
+                  "Submit"
+                )}
+              </Button>
+            </Box>
+          </Box>
+          ) : (
           <Box component="form" onSubmit={handleSubmit} noValidate>
             <TextField
               fullWidth
@@ -257,7 +410,24 @@ function Login({ onLogin }: LoginProps) {
                 )}
               </Button>
             </Box>
+
+            <Typography
+              variant="body2"
+              sx={{ color: "#6B7280", mt: 2.5, textAlign: "center" }}
+            >
+              Don't have an account?{" "}
+              <Button
+                variant="text"
+                size="small"
+                onClick={openSignup}
+                disabled={loading}
+                sx={{ color: "#6846C6", fontWeight: 600, textTransform: "none", p: 0, minWidth: 0 }}
+              >
+                Sign up
+              </Button>
+            </Typography>
           </Box>
+          )}
         </Paper>
       </Grow>
     </Box>
