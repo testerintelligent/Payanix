@@ -169,7 +169,7 @@ const RegisteredUser = mongoose.model('RegisteredUser', registeredUserSchema, 'r
 
 // Users created before tile access existed keep the tiles they could already open.
 const effectiveTileAccess = (user) => {
-  if (user.role === 'Admin' || user.role === 'Manager') return [...TILE_KEYS];
+  if (user.role === 'Admin') return [...TILE_KEYS];
   if (!Array.isArray(user.tileAccess)) return [...LEGACY_USER_TILES];
   return TILE_KEYS.filter((t) => user.tileAccess.includes(t));
 };
@@ -731,7 +731,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/registered-users/{id}/tile-access:
  *   patch:
  *     summary: Set which home-page tiles a registered user may open
- *     description: Users with role "User" only see (and can work in) the tiles listed here. Admins and Managers always have every tile.
+ *     description: Users with role "User" or "Manager" only see (and can work in) the tiles listed here. Admins always have every tile.
  *     tags: [Auth]
  *     parameters:
  *       - in: path

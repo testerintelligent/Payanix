@@ -296,7 +296,12 @@ function CandidateAssessment({
           boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
           border: "1px solid #E7E3F1",
           overflow: "hidden",
-          height: "calc(113vh - 120px)",
+          // Fill the visible window (minus the 20px top margin of the main area and
+          // a matching bottom gap) at any browser zoom level. The fields section
+          // scrolls on its own, so the header and the Cancel/Save/Submit bar
+          // always stay in view.
+          height: "calc(100vh - 40px)",
+          minHeight: 320,
           display: "flex",
           flexDirection: "column",
         }}
@@ -981,6 +986,8 @@ function CandidateAssessment({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
+            flexShrink: 0,
             gap: 1.5,
             px: { xs: 2.5, sm: 4 },
             py: 2,
@@ -995,7 +1002,7 @@ function CandidateAssessment({
             {saveStatus === "saved" && "All changes saved."}
           </Typography>
 
-          <Box sx={{ display: "flex", gap: 1.5 }}>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, ml: "auto" }}>
             <Button
               variant="outlined"
               onClick={onDone}
@@ -1004,7 +1011,7 @@ function CandidateAssessment({
                 fontWeight: 600,
                 borderColor: "#D9D2EC",
                 color: "#4A5568",
-                minWidth: 200,
+                minWidth: { xs: 100, sm: 140, lg: 200 },
               }}
             >
               Cancel
@@ -1018,7 +1025,7 @@ function CandidateAssessment({
                 fontWeight: 600,
                 borderColor: "#6846C6",
                 color: "#6846C6",
-                minWidth: 200,
+                minWidth: { xs: 100, sm: 140, lg: 200 },
               }}
             >
               Save
@@ -1032,7 +1039,7 @@ function CandidateAssessment({
                 fontWeight: 600,
                 background: "#6846C6",
                 boxShadow: "none",
-                minWidth: 200,
+                minWidth: { xs: 100, sm: 140, lg: 200 },
                 "&:hover": {
                   background: "#4E2FA8",
                   boxShadow: "none",

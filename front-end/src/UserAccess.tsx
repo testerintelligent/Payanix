@@ -226,7 +226,7 @@ const UserAccess: React.FC = () => {
                         u.role === "Admin"
                           ? "Admins can open every tile"
                           : u.role === "Manager"
-                          ? "Managers can enter data in every tile; summary pages are view-only"
+                          ? "Managers can enter data in their checked tiles; summary pages are view-only"
                           : ""
                       }
                       placement="top-start"
@@ -236,12 +236,12 @@ const UserAccess: React.FC = () => {
                           <FormControlLabel
                             key={t.key}
                             label={t.label}
-                            disabled={u.role !== "User" || savingId === u._id}
+                            disabled={u.role === "Admin" || savingId === u._id}
                             sx={{ m: 0, "& .MuiFormControlLabel-label": { fontSize: "0.85rem" } }}
                             control={
                               <Checkbox
                                 size="small"
-                                checked={u.role !== "User" || (u.tileAccess ?? []).includes(t.key)}
+                                checked={u.role === "Admin" || (u.tileAccess ?? []).includes(t.key)}
                                 onChange={(e) => handleTileToggle(u, t.key, e.target.checked)}
                                 inputProps={{ "aria-label": `${t.label} access for ${u.email}` }}
                                 sx={{ color: "#6846C6", "&.Mui-checked": { color: "#6846C6" } }}

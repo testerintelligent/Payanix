@@ -49,6 +49,8 @@ function Login({ onLogin }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Success message shown on the sign-in form (e.g. right after sign-up).
+  const [notice, setNotice] = useState("");
   const [mounted, setMounted] = useState(false);
 
   // Sign-up form state
@@ -66,6 +68,7 @@ function Login({ onLogin }: LoginProps) {
     setSignupError("");
     setSignupSuccess("");
     setShowSignupPassword(false);
+    setNotice("");
     setMode("signup");
   };
 
@@ -90,13 +93,21 @@ function Login({ onLogin }: LoginProps) {
     }
     setSignupLoading(true);
     try {
+      const email = signupEmail.trim();
       await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/register`, {
-        email: signupEmail.trim(),
+        email,
         password: signupPassword,
       });
-      setSignupSuccess("Account created successfully.");
+      // Go straight to the sign-in form with the new email ID filled in.
       setSignupEmail("");
       setSignupPassword("");
+      setShowSignupPassword(false);
+      setLoginId(email);
+      setPassword("");
+      setShowPassword(false);
+      setError("");
+      setNotice("Account created successfully. Please sign in.");
+      setMode("login");
     } catch (err) {
       const message = axios.isAxiosError(err)
         ? (err.response?.data as { error?: string } | undefined)?.error
@@ -115,11 +126,13 @@ function Login({ onLogin }: LoginProps) {
     setLoginId("");
     setPassword("");
     setError("");
+    setNotice("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/login`, {
@@ -127,7 +140,7 @@ function Login({ onLogin }: LoginProps) {
         password,
       });
       const role: UserRole = isUserRole(res.data?.role) ? res.data.role : "User";
-      onLogin(role, role === "User" ? toTileAccess(res.data?.tileAccess) : TILE_KEYS);
+      onLogin(role, role === "Admin" ? TILE_KEYS : toTileAccess(res.data?.tileAccess));
     } catch (err) {
       setLoading(false);
       setError("Invalid login ID or password.");
@@ -382,16 +395,21 @@ function Login({ onLogin }: LoginProps) {
               }}
             />
 
-            <Fade in={!!error}>
+            <Fade in={!!(error || notice)}>
               <Typography
                 variant="body2"
-                sx={{ color: "#D32F2F", mt: 1, minHeight: 20, textAlign: "center" }}
+                sx={{
+                  color: error ? "#D32F2F" : "#2E7D32",
+                  mt: 1,
+                  minHeight: 20,
+                  textAlign: "center",
+                }}
               >
-                {error}
+                {error || notice}
               </Typography>
             </Fade>
 
-            <Box sx={{ display: "flex", gap: 1.5, mt: error ? 1 : 3 }}>
+            <Box sx={{ display: "flex", gap: 1.5, mt: error || notice ? 1 : 3 }}>
               <Button
                 type="button"
                 fullWidth

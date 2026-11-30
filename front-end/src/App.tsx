@@ -99,7 +99,8 @@ function App() {
       return [];
     }
   });
-  const canAccess = (tile: TileKey) => canViewSummaries || tileAccess.includes(tile);
+  // Admins open every tile; Managers and Users only the tiles checked on User Access.
+  const canAccess = (tile: TileKey) => isAdmin || tileAccess.includes(tile);
   // Bumped to remount the Candidate Assessment form with a blank state.
   const [candidateFormKey, setCandidateFormKey] = useState(0);
   const [trainings, setTrainings] = useState<Training[]>([]);
@@ -569,7 +570,7 @@ function App() {
     if (item.section !== section) return false;
     if (isAdmin) return true;
     if (item.key === "userAccess") return false;
-    if (isManager) return true;
+    if (isManager) return canAccess(item.section as TileKey);
     return !item.adminOnly && canAccess(item.section as TileKey);
   });
 
@@ -973,7 +974,7 @@ function App() {
               }}
             />
           )}
-          {canViewSummaries && showPrismSummary && (
+          {canViewSummaries && canAccess("prism") && showPrismSummary && (
             <PrismSummary
               readOnly={isManager}
               onEdit={(record) => {
@@ -992,7 +993,7 @@ function App() {
               Project On Boarding
             </Typography>
           )}
-          {canViewSummaries && showTable && (
+          {canViewSummaries && canAccess("training") && showTable && (
             <>
               <Box
                 sx={{
@@ -1839,7 +1840,7 @@ function App() {
               </Box>
             </Box>
           )}
-          {canViewSummaries && showSummary && (
+          {canViewSummaries && canAccess("training") && showSummary && (
             <>
               <Box
                 sx={{
@@ -1960,7 +1961,7 @@ function App() {
               />
             </>
           )}
-          {canViewSummaries && showExecutive && <ExecutiveDashboard trainings={trainings} />}
+          {canViewSummaries && canAccess("training") && showExecutive && <ExecutiveDashboard trainings={trainings} />}
           {canAccess("hiring") && showRecruitment && (
             <CandidateAssessment
               key={candidateFormKey}
@@ -1969,7 +1970,7 @@ function App() {
               onSaved={handleCandidateSaved}
             />
           )}
-          {canViewSummaries && showCandidateSummary && (
+          {canViewSummaries && canAccess("hiring") && showCandidateSummary && (
             <CandidateSummary
               readOnly={isManager}
               candidates={candidates}
@@ -1977,7 +1978,7 @@ function App() {
               onDelete={handleCandidateDelete}
             />
           )}
-          {canViewSummaries && showSelectedCandidates && (
+          {canViewSummaries && canAccess("hiring") && showSelectedCandidates && (
             <SelectedCandidates candidates={candidates} />
           )}
         </Container>
