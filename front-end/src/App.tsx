@@ -40,7 +40,7 @@ import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { exportToExcel } from "./exportToExcel";
-import Login, { TileKey, UserRole, toTileAccess } from "./Login";
+import Login, { TileKey, UserRole, isUserRole, toTileAccess } from "./Login";
 import ExecutiveDashboard from "./ExecutiveDashboard";
 import CandidateAssessment, { Candidate } from "./CandidateAssessment";
 import CandidateSummary from "./CandidateSummary";
@@ -77,15 +77,20 @@ const COMPLETION_ROWS_PER_PAGE = 10;
 function App() {
   const [userRole, setUserRole] = useState<UserRole | null>(() => {
     const stored = sessionStorage.getItem("userRole");
-    return stored === "Admin" || stored === "User" ? stored : null;
+    return isUserRole(stored) ? stored : null;
   });
   // A session without a stored role (e.g. from before roles existed) must log in again.
   const [isAuthenticated, setIsAuthenticated] = useState(
     () => sessionStorage.getItem("isAuthenticated") === "true" && userRole !== null
   );
-  // "Admin" can open every page; "User" can only open the form entry pages
-  // (Add Training, Candidate Assessment, PRISM Entry).
+  // "Admin" can open every page.
+  // "Manager" can view every page except the form entry pages, and cannot edit/delete.
+  // "User" can only open the form entry pages (Add Training, Candidate Assessment,
+  // PRISM Entry) of the tiles granted on the User Access page.
   const isAdmin = userRole === "Admin";
+  const isManager = userRole === "Manager";
+  const canViewSummaries = isAdmin || isManager;
+  const canEnterData = !isManager;
   // Home-page tiles this user was granted on the User Access page (Admin has all).
   const [tileAccess, setTileAccess] = useState<TileKey[]>(() => {
     try {
@@ -94,7 +99,7 @@ function App() {
       return [];
     }
   });
-  const canAccess = (tile: TileKey) => isAdmin || tileAccess.includes(tile);
+  const canAccess = (tile: TileKey) => canViewSummaries || tileAccess.includes(tile);
   // Bumped to remount the Candidate Assessment form with a blank state.
   const [candidateFormKey, setCandidateFormKey] = useState(0);
   const [trainings, setTrainings] = useState<Training[]>([]);
@@ -560,11 +565,15 @@ function App() {
     },
   ];
 
-  const visibleNavItems = navItems.filter(
-    (item) =>
-      item.section === section &&
-      (isAdmin || (!item.adminOnly && canAccess(item.section as TileKey)))
-  );
+  // Form entry pages: hidden from Managers (view-only role).
+  const FORM_ENTRY_KEYS = ["form", "recruitment", "prismEntry"];
+  const visibleNavItems = navItems.filter((item) => {
+    if (item.section !== section) return false;
+    if (isAdmin) return true;
+    if (item.key === "userAccess") return false;
+    if (isManager) return !FORM_ENTRY_KEYS.includes(item.key);
+    return !item.adminOnly && canAccess(item.section as TileKey);
+  });
 
   if (!isAuthenticated) {
     return (
@@ -678,9 +687,13 @@ function App() {
                   {canAccess("hiring") && (
                   <Box
                     onClick={() => {
-                      setEditingCandidate(draftCandidate);
                       resetViews();
                       setSection("hiring");
+                      if (isManager) {
+                        setShowCandidateSummary(true);
+                        return;
+                      }
+                      setEditingCandidate(draftCandidate);
                       setShowRecruitment(true);
                     }}
                     sx={{
@@ -735,6 +748,10 @@ function App() {
                     onClick={() => {
                       resetViews();
                       setSection("training");
+                      if (isManager) {
+                        setShowTable(true);
+                        return;
+                      }
                       setShowForm(true);
                       handleOpen();
                     }}
@@ -847,6 +864,10 @@ function App() {
                       resetViews();
                       setEditingPrism(null);
                       setSection("prism");
+                      if (isManager) {
+                        setShowPrismSummary(true);
+                        return;
+                      }
                       setShowPrism(true);
                     }}
                     sx={{
@@ -956,7 +977,7 @@ function App() {
               </Box>
             </Box>
           )}
-          {canAccess("prism") && showPrism && (
+          {canEnterData && canAccess("prism") && showPrism && (
             <Prism
               editingRecord={editingPrism}
               onEditDone={() => {
@@ -966,8 +987,9 @@ function App() {
               }}
             />
           )}
-          {isAdmin && showPrismSummary && (
+          {canViewSummaries && showPrismSummary && (
             <PrismSummary
+              readOnly={isManager}
               onEdit={(record) => {
                 setEditingPrism(record);
                 resetViews();
@@ -984,7 +1006,7 @@ function App() {
               Project On Boarding
             </Typography>
           )}
-          {isAdmin && showTable && (
+          {canViewSummaries && showTable && (
             <>
               <Box
                 sx={{
@@ -1500,6 +1522,8 @@ function App() {
                               alignItems: "center",
                             }}
                           >
+                            {!isManager && (
+                            <>
                             <IconButton
                               aria-label="edit"
                               onClick={() => {
@@ -1525,6 +1549,8 @@ function App() {
                             >
                               <DeleteIcon sx={{ fontSize: "14px" }} />
                             </IconButton>
+                            </>
+                            )}
                           </Box>
                         </TableCell>
                       </TableRow>
@@ -1542,7 +1568,7 @@ function App() {
               />
             </>
           )}
-          {canAccess("training") && showForm && (
+          {canEnterData && canAccess("training") && showForm && (
             <Box
               sx={{
                 mt: 4,
@@ -1827,7 +1853,7 @@ function App() {
               </Box>
             </Box>
           )}
-          {isAdmin && showSummary && (
+          {canViewSummaries && showSummary && (
             <>
               <Box
                 sx={{
@@ -1948,8 +1974,8 @@ function App() {
               />
             </>
           )}
-          {isAdmin && showExecutive && <ExecutiveDashboard trainings={trainings} />}
-          {canAccess("hiring") && showRecruitment && (
+          {canViewSummaries && showExecutive && <ExecutiveDashboard trainings={trainings} />}
+          {canEnterData && canAccess("hiring") && showRecruitment && (
             <CandidateAssessment
               key={candidateFormKey}
               editingCandidate={editingCandidate}
@@ -1957,14 +1983,15 @@ function App() {
               onSaved={handleCandidateSaved}
             />
           )}
-          {isAdmin && showCandidateSummary && (
+          {canViewSummaries && showCandidateSummary && (
             <CandidateSummary
+              readOnly={isManager}
               candidates={candidates}
               onEdit={handleCandidateEdit}
               onDelete={handleCandidateDelete}
             />
           )}
-          {isAdmin && showSelectedCandidates && (
+          {canViewSummaries && showSelectedCandidates && (
             <SelectedCandidates candidates={candidates} />
           )}
         </Container>

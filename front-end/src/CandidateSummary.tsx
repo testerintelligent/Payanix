@@ -35,6 +35,8 @@ interface CandidateSummaryProps {
   candidates: Candidate[];
   onEdit: (candidate: Candidate) => void;
   onDelete: (id: string) => void;
+  // Hides the Edit/Delete actions (Manager role: view only).
+  readOnly?: boolean;
 }
 
 const tableHeaders = [
@@ -193,7 +195,7 @@ const formatDate = (value?: string) => {
   return `${day}-${month}-${year}`;
 };
 
-function CandidateSummary({ candidates, onEdit, onDelete }: CandidateSummaryProps) {
+function CandidateSummary({ candidates, onEdit, onDelete, readOnly = false }: CandidateSummaryProps) {
   const [filters, setFilters] = useState<CandidateFilters>(emptyFilters);
   const [labelRowRef, labelRowHeight] = useElementHeight<HTMLTableRowElement>();
   const [page, setPage] = useState(0);
@@ -1029,6 +1031,8 @@ function CandidateSummary({ candidates, onEdit, onDelete }: CandidateSummaryProp
                         alignItems: "center",
                       }}
                     >
+                      {!readOnly && (
+                      <>
                       <IconButton
                         aria-label="edit"
                         onClick={() => onEdit(c)}
@@ -1045,6 +1049,8 @@ function CandidateSummary({ candidates, onEdit, onDelete }: CandidateSummaryProp
                       >
                         <DeleteIcon sx={{ fontSize: "14px" }} />
                       </IconButton>
+                      </>
+                      )}
                     </Box>
                   </TableCell>
                 </TableRow>

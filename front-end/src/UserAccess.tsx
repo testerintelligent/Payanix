@@ -27,10 +27,14 @@ import {
   Typography,
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { TILES, TileKey } from "./Login";
+import { TILES, TileKey, USER_ROLES as ROLES, UserRole as Role } from "./Login";
 
-type Role = "Admin" | "User";
-const ROLES: Role[] = ["Admin", "User"];
+// Role badge colours in the Role column.
+const ROLE_COLORS: Record<Role, { fg: string; bg: string }> = {
+  Admin: { fg: "#fff", bg: "#6846C6" },
+  Manager: { fg: "#fff", bg: "#2E7D6B" },
+  User: { fg: "#6846C6", bg: "#F0EBFB" },
+};
 
 interface RegisteredUser {
   _id: string;
@@ -199,12 +203,10 @@ const UserAccess: React.FC = () => {
                         sx={{
                           minWidth: 120,
                           fontWeight: 600,
-                          color: u.role === "Admin" ? "#fff" : "#6846C6",
-                          bgcolor: u.role === "Admin" ? "#6846C6" : "#F0EBFB",
+                          color: ROLE_COLORS[u.role].fg,
+                          bgcolor: ROLE_COLORS[u.role].bg,
                           "& .MuiOutlinedInput-notchedOutline": { border: "none" },
-                          "& .MuiSvgIcon-root": {
-                            color: u.role === "Admin" ? "#fff" : "#6846C6",
-                          },
+                          "& .MuiSvgIcon-root": { color: ROLE_COLORS[u.role].fg },
                         }}
                       >
                         {ROLES.map((r) => (
@@ -220,7 +222,13 @@ const UserAccess: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Tooltip
-                      title={u.role === "Admin" ? "Admins can open every tile" : ""}
+                      title={
+                        u.role === "Admin"
+                          ? "Admins can open every tile"
+                          : u.role === "Manager"
+                          ? "Managers can view every tile (read-only)"
+                          : ""
+                      }
                       placement="top-start"
                     >
                       <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 1 }}>
@@ -228,12 +236,12 @@ const UserAccess: React.FC = () => {
                           <FormControlLabel
                             key={t.key}
                             label={t.label}
-                            disabled={u.role === "Admin" || savingId === u._id}
+                            disabled={u.role !== "User" || savingId === u._id}
                             sx={{ m: 0, "& .MuiFormControlLabel-label": { fontSize: "0.85rem" } }}
                             control={
                               <Checkbox
                                 size="small"
-                                checked={u.role === "Admin" || (u.tileAccess ?? []).includes(t.key)}
+                                checked={u.role !== "User" || (u.tileAccess ?? []).includes(t.key)}
                                 onChange={(e) => handleTileToggle(u, t.key, e.target.checked)}
                                 inputProps={{ "aria-label": `${t.label} access for ${u.email}` }}
                                 sx={{ color: "#6846C6", "&.Mui-checked": { color: "#6846C6" } }}

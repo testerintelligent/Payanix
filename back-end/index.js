@@ -146,8 +146,9 @@ app.post('/api/login', async (req, res) => {
 
 // Registered User Schema (stored in the "registeredUser" collection)
 const crypto = require('crypto');
-// "Admin" can access every page; "User" can only access the form entry pages.
-const USER_ROLES = ['Admin', 'User'];
+// "Admin" can access every page; "Manager" can view every page except the form entry
+// pages (read-only); "User" can only access the form entry pages of their granted tiles.
+const USER_ROLES = ['Admin', 'Manager', 'User'];
 // Home-page tiles that can be granted per user from the User Access page.
 const TILE_KEYS = ['hiring', 'training', 'onboarding', 'prism'];
 const LEGACY_USER_TILES = ['hiring', 'training', 'prism'];
@@ -168,7 +169,7 @@ const RegisteredUser = mongoose.model('RegisteredUser', registeredUserSchema, 'r
 
 // Users created before tile access existed keep the tiles they could already open.
 const effectiveTileAccess = (user) => {
-  if (user.role === 'Admin') return [...TILE_KEYS];
+  if (user.role === 'Admin' || user.role === 'Manager') return [...TILE_KEYS];
   if (!Array.isArray(user.tileAccess)) return [...LEGACY_USER_TILES];
   return TILE_KEYS.filter((t) => user.tileAccess.includes(t));
 };
@@ -645,7 +646,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *           example: Login successful.
  *         role:
  *           type: string
- *           enum: [Admin, User]
+ *           enum: [Admin, Manager, User]
  *           example: Admin
  *         tileAccess:
  *           type: array
@@ -715,7 +716,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *             properties:
  *               role:
  *                 type: string
- *                 enum: [Admin, User]
+ *                 enum: [Admin, Manager, User]
  *     responses:
  *       200:
  *         description: Role updated; returns the user (without password hash)
@@ -730,7 +731,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/registered-users/{id}/tile-access:
  *   patch:
  *     summary: Set which home-page tiles a registered user may open
- *     description: Users with role "User" only see (and can work in) the tiles listed here. Admins always have every tile.
+ *     description: Users with role "User" only see (and can work in) the tiles listed here. Admins and Managers always have every tile.
  *     tags: [Auth]
  *     parameters:
  *       - in: path

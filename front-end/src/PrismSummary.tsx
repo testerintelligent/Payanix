@@ -26,9 +26,11 @@ import { PRISM_API_URL, PrismRecord, formatSessionDate, ratingFields } from "./p
 
 interface PrismSummaryProps {
   onEdit: (record: PrismRecord) => void;
+  // Hides the Edit/Delete actions (Manager role: view only).
+  readOnly?: boolean;
 }
 
-const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
+const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false }) => {
   const [records, setRecords] = useState<PrismRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<PrismRecord | null>(null);
@@ -144,16 +146,20 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
                         <VisibilityIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    <Tooltip title="Edit">
-                      <IconButton size="small" onClick={() => onEdit(r)} sx={{ color: "#6846C6" }}>
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Delete">
-                      <IconButton size="small" onClick={() => setDeleting(r)} sx={{ color: "#D32F2F" }}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
+                    {!readOnly && (
+                      <>
+                        <Tooltip title="Edit">
+                          <IconButton size="small" onClick={() => onEdit(r)} sx={{ color: "#6846C6" }}>
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Delete">
+                          <IconButton size="small" onClick={() => setDeleting(r)} sx={{ color: "#D32F2F" }}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </>
+                    )}
                   </TableCell>
                 </TableRow>
               ))
@@ -179,16 +185,18 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit }) => {
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button
-            onClick={() => {
-              const r = viewing!;
-              setViewing(null);
-              onEdit(r);
-            }}
-            startIcon={<EditIcon />}
-          >
-            Edit
-          </Button>
+          {!readOnly && (
+            <Button
+              onClick={() => {
+                const r = viewing!;
+                setViewing(null);
+                onEdit(r);
+              }}
+              startIcon={<EditIcon />}
+            >
+              Edit
+            </Button>
+          )}
           <Button onClick={() => setViewing(null)} variant="contained" sx={{ bgcolor: "#6846C6", "&:hover": { bgcolor: "#5636B0" } }}>
             Close
           </Button>

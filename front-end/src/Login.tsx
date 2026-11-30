@@ -20,7 +20,10 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 
-export type UserRole = "Admin" | "User";
+export type UserRole = "Admin" | "Manager" | "User";
+export const USER_ROLES: UserRole[] = ["Admin", "Manager", "User"];
+export const isUserRole = (value: unknown): value is UserRole =>
+  USER_ROLES.includes(value as UserRole);
 
 // Home-page tiles that an admin can grant per user on the User Access page.
 export type TileKey = "hiring" | "training" | "onboarding" | "prism";
@@ -123,8 +126,8 @@ function Login({ onLogin }: LoginProps) {
         loginId,
         password,
       });
-      const role: UserRole = res.data?.role === "Admin" ? "Admin" : "User";
-      onLogin(role, role === "Admin" ? TILE_KEYS : toTileAccess(res.data?.tileAccess));
+      const role: UserRole = isUserRole(res.data?.role) ? res.data.role : "User";
+      onLogin(role, role === "User" ? toTileAccess(res.data?.tileAccess) : TILE_KEYS);
     } catch (err) {
       setLoading(false);
       setError("Invalid login ID or password.");
