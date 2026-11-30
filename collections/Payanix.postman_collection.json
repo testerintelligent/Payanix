@@ -318,6 +318,74 @@
         }
       },
       "response": []
+    },
+    {
+      "name": "registerUser",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Unique email per run so repeated runs don't hit 409 (duplicate email)",
+              "pm.variables.set(\"registerEmail\", `user_${Date.now()}_${_.random(1000, 9999)}@example.com`);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"User registered (201)\", function () {",
+              "    pm.expect(pm.response.code).to.eql(201);",
+              "});",
+              "",
+              "pm.test(\"Response contains the registered email\", function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.true;",
+              "    pm.expect(body.user.email).to.eql(pm.variables.get(\"registerEmail\").toLowerCase());",
+              "    pm.expect(body.user).to.not.have.property(\"passwordHash\");",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"email\": \"{{registerEmail}}\",\n    \"password\": \"Test@1234\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{URL}}:5002/api/register",
+          "host": [
+            "{{URL}}"
+          ],
+          "port": "5002",
+          "path": [
+            "api",
+            "register"
+          ]
+        }
+      },
+      "response": []
     }
   ]
 }

@@ -38,14 +38,16 @@ import DownloadIcon from "@mui/icons-material/Download";
 import LogoutIcon from "@mui/icons-material/Logout";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
+import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { exportToExcel } from "./exportToExcel";
-import Login from "./Login";
+import Login, { UserRole } from "./Login";
 import ExecutiveDashboard from "./ExecutiveDashboard";
 import CandidateAssessment, { Candidate } from "./CandidateAssessment";
 import CandidateSummary from "./CandidateSummary";
 import SelectedCandidates from "./SelectedCandidates";
 import Prism from "./Prism";
 import PrismSummary from "./PrismSummary";
+import UserAccess from "./UserAccess";
 import { PrismRecord } from "./prismShared";
 import { useElementHeight } from "./useElementHeight";
 import "./App.css";
@@ -73,9 +75,19 @@ const ROWS_PER_PAGE = 10;
 const COMPLETION_ROWS_PER_PAGE = 10;
 
 function App() {
+  const [userRole, setUserRole] = useState<UserRole | null>(() => {
+    const stored = sessionStorage.getItem("userRole");
+    return stored === "Admin" || stored === "User" ? stored : null;
+  });
+  // A session without a stored role (e.g. from before roles existed) must log in again.
   const [isAuthenticated, setIsAuthenticated] = useState(
-    () => sessionStorage.getItem("isAuthenticated") === "true"
+    () => sessionStorage.getItem("isAuthenticated") === "true" && userRole !== null
   );
+  // "Admin" can open every page; "User" can only open the form entry pages
+  // (Add Training, Candidate Assessment, PRISM Entry).
+  const isAdmin = userRole === "Admin";
+  // Bumped to remount the Candidate Assessment form with a blank state.
+  const [candidateFormKey, setCandidateFormKey] = useState(0);
   const [trainings, setTrainings] = useState<Training[]>([]);
   const [form, setForm] = useState<Training>({
     empId: "",
@@ -90,7 +102,7 @@ function App() {
     projectName: projectNameOptions[0],
   });
   const [editId, setEditId] = useState<string | null>(null);
-  const [section, setSection] = useState<"home" | "training" | "hiring" | "onboarding" | "prism">(
+  const [section, setSection] = useState<"home" | "training" | "hiring" | "onboarding" | "prism" | "userAccess">(
     "home"
   );
   const [showHome, setShowHome] = useState(true);
@@ -104,6 +116,7 @@ function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
+  const [showUserAccess, setShowUserAccess] = useState(false);
   // PRISM record being edited in the PRISM form (null = creating a new entry).
   const [editingPrism, setEditingPrism] = useState<PrismRecord | null>(null);
 
@@ -184,6 +197,12 @@ function App() {
     setDraftCandidate(null);
     setIsEphemeralDraft(false);
     setSection("hiring");
+    if (!isAdmin) {
+      // Users can't open Candidate Summary: start a fresh assessment instead.
+      setCandidateFormKey((k) => k + 1);
+      setShowRecruitment(true);
+      return;
+    }
     setShowCandidateSummary(true);
     setShowSelectedCandidates(false);
     setShowRecruitment(false);
@@ -244,6 +263,11 @@ function App() {
   };
 
   const handleClose = () => {
+    if (!isAdmin) {
+      // Users can't open Training Summary: reset to a blank Add Training form.
+      handleOpen();
+      return;
+    }
     setShowForm(false);
     setShowTable(true);
   };
@@ -376,6 +400,7 @@ function App() {
     setShowOnboarding(false);
     setShowPrism(false);
     setShowPrismSummary(false);
+    setShowUserAccess(false);
   };
 
   const handleGoHome = () => {
@@ -386,6 +411,8 @@ function App() {
 
   const handleLogout = () => {
     sessionStorage.removeItem("isAuthenticated");
+    sessionStorage.removeItem("userRole");
+    setUserRole(null);
     setIsAuthenticated(false);
   };
 
@@ -405,6 +432,7 @@ function App() {
     },
     {
       key: "table",
+      adminOnly: true,
       label: "Training Summary",
       icon: <DashboardIcon />,
       active: showTable,
@@ -417,6 +445,7 @@ function App() {
     },
     {
       key: "summary",
+      adminOnly: true,
       label: "Completion Summary",
       icon: <AssessmentIcon />,
       active: showSummary,
@@ -429,6 +458,7 @@ function App() {
     },
     {
       key: "executive",
+      adminOnly: true,
       label: "Executive Dashboard",
       icon: <TrendingUpIcon />,
       active: showExecutive,
@@ -454,6 +484,7 @@ function App() {
     },
     {
       key: "candidateSummary",
+      adminOnly: true,
       label: "Candidate Summary",
       icon: <SummarizeIcon />,
       active: showCandidateSummary,
@@ -466,6 +497,7 @@ function App() {
     },
     {
       key: "selectedCandidates",
+      adminOnly: true,
       label: "Selected Candidates",
       icon: <CheckCircleIcon />,
       active: showSelectedCandidates,
@@ -491,6 +523,7 @@ function App() {
     },
     {
       key: "prismSummary",
+      adminOnly: true,
       label: "PRISM Summary",
       icon: <SummarizeIcon />,
       active: showPrismSummary,
@@ -501,15 +534,33 @@ function App() {
         setShowPrismSummary(true);
       },
     },
+    {
+      key: "userAccess",
+      adminOnly: true,
+      label: "User Access",
+      icon: <ManageAccountsIcon />,
+      active: showUserAccess,
+      section: "userAccess" as const,
+      onClick: () => {
+        resetViews();
+        setSection("userAccess");
+        setShowUserAccess(true);
+      },
+    },
   ];
 
-  const visibleNavItems = navItems.filter((item) => item.section === section);
+  const visibleNavItems = navItems.filter(
+    (item) =>
+      item.section === section && (isAdmin || !item.adminOnly)
+  );
 
   if (!isAuthenticated) {
     return (
       <Login
-        onLogin={() => {
+        onLogin={(role) => {
           sessionStorage.setItem("isAuthenticated", "true");
+          sessionStorage.setItem("userRole", role);
+          setUserRole(role);
           setIsAuthenticated(true);
           handleGoHome();
         }}
@@ -717,6 +768,7 @@ function App() {
                       Add and track employee training
                     </Typography>
                   </Box>
+                  {isAdmin && (
                   <Box
                     onClick={() => {
                       resetViews();
@@ -770,6 +822,7 @@ function App() {
                       Onboard people to a project
                     </Typography>
                   </Box>
+                  )}
                   <Box
                     onClick={() => {
                       resetViews();
@@ -824,6 +877,61 @@ function App() {
                       Open the PRISM workspace
                     </Typography>
                   </Box>
+                  {isAdmin && (
+                  <Box
+                    onClick={() => {
+                      resetViews();
+                      setSection("userAccess");
+                      setShowUserAccess(true);
+                    }}
+                    sx={{
+                      cursor: "pointer",
+                      background: "#ffffff",
+                      borderRadius: 4,
+                      border: "1px solid #E7E3F1",
+                      boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
+                      p: 5.2,
+                      textAlign: "center",
+                      animation:
+                        "zoomInCard 1s ease-out 0.6s backwards",
+                      transition:
+                        "transform 0.15s ease, box-shadow 0.15s ease",
+                      "&:hover": {
+                        transform: "translateY(-4px) scale(1.05)",
+                        boxShadow: "0 8px 28px rgba(104, 70, 198, 0.18)",
+                      },
+                    }}
+                  >
+                    <Avatar
+                      sx={{
+                        bgcolor: "#F0EBFB",
+                        color: "#6846C6",
+                        width: 73,
+                        height: 73,
+                        mx: "auto",
+                        mb: 2,
+                      }}
+                    >
+                      <ManageAccountsIcon sx={{ fontSize: 31 }} />
+                    </Avatar>
+                    <Typography
+                      variant="h6"
+                      sx={{
+                        fontWeight: 700,
+                        color: "#1B1339",
+                        fontSize: "1.625rem",
+                      }}
+                    >
+                      User Access
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                    >
+                      View registered users and roles
+                    </Typography>
+                  </Box>
+                  )}
                 </Box>
               </Box>
             </Box>
@@ -838,7 +946,7 @@ function App() {
               }}
             />
           )}
-          {showPrismSummary && (
+          {isAdmin && showPrismSummary && (
             <PrismSummary
               onEdit={(record) => {
                 setEditingPrism(record);
@@ -847,7 +955,8 @@ function App() {
               }}
             />
           )}
-          {showOnboarding && (
+          {isAdmin && showUserAccess && <UserAccess />}
+          {isAdmin && showOnboarding && (
             <Typography
               variant="h6"
               sx={{ color: "#6846C6", fontWeight: 700, mt: 2 }}
@@ -855,7 +964,7 @@ function App() {
               Project On Boarding
             </Typography>
           )}
-          {showTable && (
+          {isAdmin && showTable && (
             <>
               <Box
                 sx={{
@@ -1698,7 +1807,7 @@ function App() {
               </Box>
             </Box>
           )}
-          {showSummary && (
+          {isAdmin && showSummary && (
             <>
               <Box
                 sx={{
@@ -1819,22 +1928,23 @@ function App() {
               />
             </>
           )}
-          {showExecutive && <ExecutiveDashboard trainings={trainings} />}
+          {isAdmin && showExecutive && <ExecutiveDashboard trainings={trainings} />}
           {showRecruitment && (
             <CandidateAssessment
+              key={candidateFormKey}
               editingCandidate={editingCandidate}
               onDone={handleCandidateDone}
               onSaved={handleCandidateSaved}
             />
           )}
-          {showCandidateSummary && (
+          {isAdmin && showCandidateSummary && (
             <CandidateSummary
               candidates={candidates}
               onEdit={handleCandidateEdit}
               onDelete={handleCandidateDelete}
             />
           )}
-          {showSelectedCandidates && (
+          {isAdmin && showSelectedCandidates && (
             <SelectedCandidates candidates={candidates} />
           )}
         </Container>

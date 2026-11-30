@@ -1,7 +1,7 @@
 pipeline {
     agent  { label 'LinuxAgent' }
     environment {
-        GIT_REPO_URL = 'https://github.com/testerintelligent/trainingdatacapture.git'
+        GIT_REPO_URL = 'https://github.com/testerintelligent/Payanix.git'
     }
 
     parameters {

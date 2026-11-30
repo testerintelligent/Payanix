@@ -111,21 +111,163 @@ const withEmpId = async (data, existing) => {
 };
 
 // Login Endpoint
-// No user database exists yet, so credentials are validated against a single
-// configurable demo account 
-// pre-filled login form) rather than a per-user lookup.
+// Credentials are validated against the configurable demo account (set via the
+// DEMO_LOGIN_ID / DEMO_LOGIN_PASSWORD env vars, always role "Admin") or a user
+// from the "registeredUser" collection.
 const DEMO_LOGIN_ID = process.env.DEMO_LOGIN_ID || '';
 const DEMO_LOGIN_PASSWORD = process.env.DEMO_LOGIN_PASSWORD || '';
 
+// Accepts either the demo account or a user from the "registeredUser"
+// collection (login ID = the email ID used at sign-up).
 app.post('/api/login', async (req, res) => {
   const { loginId, password } = req.body || {};
   if (!loginId || !password) {
     return res.status(400).json({ error: 'Login ID and password are required.' });
   }
-  if (loginId !== DEMO_LOGIN_ID || password !== DEMO_LOGIN_PASSWORD) {
-    return res.status(401).json({ error: 'Invalid login ID or password.' });
+  if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
+    return res.json({ success: true, message: 'Login successful.', role: 'Admin' });
   }
-  res.json({ success: true, message: 'Login successful.' });
+  try {
+    const user = await RegisteredUser.findOne({ email: String(loginId).trim().toLowerCase() });
+    if (user && (await verifyPassword(String(password), user.passwordHash))) {
+      return res.json({
+        success: true,
+        message: 'Login successful.',
+        role: USER_ROLES.includes(user.role) ? user.role : 'User',
+      });
+    }
+    res.status(401).json({ error: 'Invalid login ID or password.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Login failed.' });
+  }
+});
+
+// Registered User Schema (stored in the "registeredUser" collection)
+const crypto = require('crypto');
+// "Admin" can access every page; "User" can only access the form entry pages.
+const USER_ROLES = ['Admin', 'User'];
+const registeredUserSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    role: { type: String, enum: USER_ROLES, default: 'User' },
+  },
+  { timestamps: true }
+);
+const RegisteredUser = mongoose.model('RegisteredUser', registeredUserSchema, 'registeredUser');
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const hashPassword = (password) =>
+  new Promise((resolve, reject) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    crypto.scrypt(password, salt, 64, (err, key) => {
+      if (err) return reject(err);
+      resolve(`${salt}:${key.toString('hex')}`);
+    });
+  });
+
+// Checks a plain password against a stored "salt:hash" scrypt value.
+const verifyPassword = (password, stored) =>
+  new Promise((resolve, reject) => {
+    const [salt, hashHex] = String(stored || '').split(':');
+    if (!salt || !hashHex) return resolve(false);
+    const expected = Buffer.from(hashHex, 'hex');
+    crypto.scrypt(password, salt, expected.length, (err, key) => {
+      if (err) return reject(err);
+      resolve(key.length === expected.length && crypto.timingSafeEqual(key, expected));
+    });
+  });
+
+// User Access: list of registered users and their roles (password hashes are never returned).
+app.get('/api/registered-users', async (req, res) => {
+  try {
+    const users = await RegisteredUser.find({}, { email: 1, role: 1, createdAt: 1 }).sort({ createdAt: -1 });
+    res.json(
+      users.map((u) => ({
+        _id: u._id,
+        email: u.email,
+        role: USER_ROLES.includes(u.role) ? u.role : 'User',
+        createdAt: u.createdAt,
+      }))
+    );
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load registered users.' });
+  }
+});
+
+// User Access: change a registered user's role.
+app.patch('/api/registered-users/:id/role', async (req, res) => {
+  const { role } = req.body || {};
+  if (!USER_ROLES.includes(role)) {
+    return res.status(400).json({ error: `Role must be one of: ${USER_ROLES.join(', ')}.` });
+  }
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid user id.' });
+  }
+  try {
+    const user = await RegisteredUser.findByIdAndUpdate(
+      req.params.id,
+      { role },
+      { new: true, runValidators: true, projection: { email: 1, role: 1, createdAt: 1 } }
+    );
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ _id: user._id, email: user.email, role: user.role, createdAt: user.createdAt });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update role.' });
+  }
+});
+
+// User Access: delete a registered user.
+app.delete('/api/registered-users/:id', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid user id.' });
+  }
+  try {
+    const user = await RegisteredUser.findByIdAndDelete(req.params.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json({ success: true, message: 'User deleted.', _id: user._id, email: user.email });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete user.' });
+  }
+});
+
+// Sign-up Endpoint
+app.post('/api/register', async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email ID and password are required.' });
+  }
+  const normalizedEmail = String(email).trim().toLowerCase();
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    return res.status(400).json({ error: 'Please enter a valid email ID.' });
+  }
+  if (String(password).length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  }
+  try {
+    const existing = await RegisteredUser.findOne({ email: normalizedEmail });
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email ID already exists.' });
+    }
+    const passwordHash = await hashPassword(String(password));
+    // Sign-up always creates a "User"; any role sent by the client is ignored.
+    const user = await RegisteredUser.create({ email: normalizedEmail, passwordHash, role: 'User' });
+    res.status(201).json({
+      success: true,
+      message: 'User registered successfully.',
+      user: { id: user._id, email: user.email, role: user.role, createdAt: user.createdAt },
+    });
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return res.status(409).json({ error: 'An account with this email ID already exists.' });
+    }
+    res.status(500).json({ error: 'Failed to register user.' });
+  }
 });
 
 // CRUD Endpoints
@@ -309,6 +451,7 @@ const prismSchema = new mongoose.Schema({
   sentenceFormation: { type: Number, min: 1, max: 5, required: true },
   grammar: { type: Number, min: 1, max: 5, required: true },
   pronunciation: { type: Number, min: 1, max: 5, required: true },
+  overallFeedback: { type: String, enum: ['Good', 'Need Improvement'], required: true },
   areaOfImprovement: { type: String, trim: true, maxlength: 2000, default: '' },
 }, { timestamps: true });
 const Prism = prismConnection.model('Prism', prismSchema, 'prism');
@@ -326,7 +469,7 @@ const parsePrismBody = (body) => {
   }
   const {
     sessionDate, presenterName, mentorName, activityType, attendance,
-    confidence, clarity, sentenceFormation, grammar, pronunciation, areaOfImprovement,
+    confidence, clarity, sentenceFormation, grammar, pronunciation, overallFeedback, areaOfImprovement,
   } = body;
   const ratings = { confidence, clarity, sentenceFormation, grammar, pronunciation };
   for (const [field, value] of Object.entries(ratings)) {
@@ -335,7 +478,7 @@ const parsePrismBody = (body) => {
     }
   }
   return {
-    data: { sessionDate, presenterName, mentorName, activityType, attendance, ...ratings, areaOfImprovement },
+    data: { sessionDate, presenterName, mentorName, activityType, attendance, ...ratings, overallFeedback, areaOfImprovement },
   };
 };
 
@@ -447,14 +590,18 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         message:
  *           type: string
  *           example: Login successful.
+ *         role:
+ *           type: string
+ *           enum: [Admin, User]
+ *           example: Admin
  */
 
 /**
  * @swagger
  * /api/login:
  *   post:
- *     summary: Log in with the demo credentials
- *     description: Validates loginId/password against the demo account (default login ID "demo", password "1234", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables). No session or token is issued; the front-end treats a 200 response as authenticated.
+ *     summary: Log in with the demo credentials or a registered user
+ *     description: Validates loginId/password against the demo account (default login ID "demo", password "1234", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. No session or token is issued; the front-end treats a 200 response as authenticated.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -473,6 +620,104 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         description: Login ID and/or password missing from the request body
  *       401:
  *         description: Invalid login ID or password
+ */
+
+/**
+ * @swagger
+ * /api/registered-users:
+ *   get:
+ *     summary: List registered users and their roles
+ *     description: Returns every user in the "registeredUser" collection (email, role, createdAt), newest first. Password hashes are never included.
+ *     tags: [Auth]
+ *     responses:
+ *       200:
+ *         description: List of registered users
+ */
+
+/**
+ * @swagger
+ * /api/registered-users/{id}/role:
+ *   patch:
+ *     summary: Change a registered user's role
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [role]
+ *             properties:
+ *               role:
+ *                 type: string
+ *                 enum: [Admin, User]
+ *     responses:
+ *       200:
+ *         description: Role updated; returns the user (without password hash)
+ *       400:
+ *         description: Invalid role or user id
+ *       404:
+ *         description: User not found
+ */
+
+/**
+ * @swagger
+ * /api/registered-users/{id}:
+ *   delete:
+ *     summary: Delete a registered user
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: User deleted
+ *       400:
+ *         description: Invalid user id
+ *       404:
+ *         description: User not found
+ */
+
+/**
+ * @swagger
+ * /api/register:
+ *   post:
+ *     summary: Sign up a new user
+ *     description: Creates a user in the "registeredUser" collection with role "User" (any role in the request is ignored). The password is stored as a salted scrypt hash.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, password]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: user@example.com
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 minLength: 6
+ *                 example: secret123
+ *     responses:
+ *       201:
+ *         description: User registered successfully
+ *       400:
+ *         description: Missing or invalid email ID / password
+ *       409:
+ *         description: An account with this email ID already exists
  */
 
 /**

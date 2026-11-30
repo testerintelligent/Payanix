@@ -5,6 +5,7 @@ export const PRISM_API_URL = `${process.env.REACT_APP_API_BASE_URL}/api/prism`;
 export const activityTypes = ["Practice", "Assessment", "Mentoring"];
 export const attendanceOptions = ["Present", "Absent"];
 export const ratingOptions = [1, 2, 3, 4, 5];
+export const overallFeedbackOptions = ["Good", "Need Improvement"];
 
 export const ratingFields = [
   { key: "confidence", label: "Confidence" },
@@ -29,6 +30,7 @@ export interface PrismRecord {
   sentenceFormation: string | number;
   grammar: string | number;
   pronunciation: string | number;
+  overallFeedback: string;
   areaOfImprovement: string;
 }
 

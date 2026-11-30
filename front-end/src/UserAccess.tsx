@@ -1,0 +1,253 @@
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+  MenuItem,
+  Paper,
+  Select,
+  Snackbar,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import DeleteIcon from "@mui/icons-material/Delete";
+
+type Role = "Admin" | "User";
+const ROLES: Role[] = ["Admin", "User"];
+
+interface RegisteredUser {
+  _id: string;
+  email: string;
+  role: Role;
+  createdAt?: string;
+}
+
+const formatDate = (value?: string) =>
+  value
+    ? new Date(value).toLocaleString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "-";
+
+const UserAccess: React.FC = () => {
+  const [users, setUsers] = useState<RegisteredUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<RegisteredUser | null>(null);
+  const [deleteInProgress, setDeleteInProgress] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleting) return;
+    const user = deleting;
+    setDeleteInProgress(true);
+    setError(null);
+    try {
+      await axios.delete(
+        `${process.env.REACT_APP_API_BASE_URL}/api/registered-users/${user._id}`
+      );
+      setUsers((list) => list.filter((u) => u._id !== user._id));
+      setNotice(`${user.email} was deleted.`);
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? (err.response?.data as { error?: string } | undefined)?.error
+        : undefined;
+      setError(message || `Could not delete ${user.email}.`);
+    } finally {
+      setDeleteInProgress(false);
+      setDeleting(null);
+    }
+  };
+
+  const handleRoleChange = async (user: RegisteredUser, role: Role) => {
+    if (role === user.role) return;
+    setSavingId(user._id);
+    setError(null);
+    try {
+      const res = await axios.patch<RegisteredUser>(
+        `${process.env.REACT_APP_API_BASE_URL}/api/registered-users/${user._id}/role`,
+        { role }
+      );
+      setUsers((list) =>
+        list.map((u) => (u._id === user._id ? { ...u, role: res.data.role } : u))
+      );
+      setNotice(`${user.email} is now ${res.data.role}.`);
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? (err.response?.data as { error?: string } | undefined)?.error
+        : undefined;
+      setError(message || `Could not change the role of ${user.email}.`);
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  useEffect(() => {
+    axios
+      .get<RegisteredUser[]>(`${process.env.REACT_APP_API_BASE_URL}/api/registered-users`)
+      .then((res) => setUsers(res.data))
+      .catch(() => setError("Could not load registered users."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700, mb: 2 }}>
+        User Access
+      </Typography>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+
+      <TableContainer component={Paper} sx={{ borderRadius: 3, border: "1px solid #E7E3F1" }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 700, width: 60 }}>S.No</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Email ID</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Registered On</TableCell>
+              <TableCell sx={{ fontWeight: 700 }} align="center">
+                Actions
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={5} align="center">
+                  <CircularProgress size={24} sx={{ color: "#6846C6" }} />
+                </TableCell>
+              </TableRow>
+            ) : users.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} align="center" sx={{ color: "#6B7280" }}>
+                  No registered users yet
+                </TableCell>
+              </TableRow>
+            ) : (
+              users.map((u, i) => (
+                <TableRow key={u._id} hover>
+                  <TableCell>{i + 1}</TableCell>
+                  <TableCell>{u.email}</TableCell>
+                  <TableCell>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Select
+                        size="small"
+                        value={u.role}
+                        disabled={savingId === u._id}
+                        onChange={(e) => handleRoleChange(u, e.target.value as Role)}
+                        inputProps={{ "aria-label": `Role for ${u.email}` }}
+                        sx={{
+                          minWidth: 120,
+                          fontWeight: 600,
+                          color: u.role === "Admin" ? "#fff" : "#6846C6",
+                          bgcolor: u.role === "Admin" ? "#6846C6" : "#F0EBFB",
+                          "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+                          "& .MuiSvgIcon-root": {
+                            color: u.role === "Admin" ? "#fff" : "#6846C6",
+                          },
+                        }}
+                      >
+                        {ROLES.map((r) => (
+                          <MenuItem key={r} value={r}>
+                            {r}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                      {savingId === u._id && (
+                        <CircularProgress size={18} sx={{ color: "#6846C6" }} />
+                      )}
+                    </Box>
+                  </TableCell>
+                  <TableCell>{formatDate(u.createdAt)}</TableCell>
+                  <TableCell align="center">
+                    <Tooltip title="Delete user">
+                      <span>
+                        <IconButton
+                          size="small"
+                          aria-label={`Delete ${u.email}`}
+                          onClick={() => setDeleting(u)}
+                          disabled={savingId === u._id}
+                          sx={{ color: "#D32F2F" }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+
+      <Dialog
+        open={Boolean(deleting)}
+        onClose={() => !deleteInProgress && setDeleting(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>Delete user?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            <strong>{deleting?.email}</strong> will be removed and will no longer be able
+            to log in. This cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleting(null)} disabled={deleteInProgress}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleConfirmDelete}
+            color="error"
+            variant="contained"
+            disabled={deleteInProgress}
+            startIcon={
+              deleteInProgress ? <CircularProgress size={16} color="inherit" /> : <DeleteIcon />
+            }
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={Boolean(notice)}
+        autoHideDuration={3000}
+        onClose={() => setNotice(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert severity="success" variant="filled" onClose={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      </Snackbar>
+    </Box>
+  );
+};
+
+export default UserAccess;
