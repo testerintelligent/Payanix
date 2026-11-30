@@ -20,7 +20,7 @@ import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 
 const DEFAULT_LOGIN_ID = "demo";
-const DEFAULT_PASSWORD = "1234";
+const DEFAULT_PASSWORD = "12345";
 
 interface LoginProps {
   onLogin: () => void;

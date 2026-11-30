@@ -112,10 +112,10 @@ const withEmpId = async (data, existing) => {
 
 // Login Endpoint
 // No user database exists yet, so credentials are validated against a single
-// configurable demo account (defaults to demo/1234, matching the front-end's
+// configurable demo account 
 // pre-filled login form) rather than a per-user lookup.
-const DEMO_LOGIN_ID = process.env.DEMO_LOGIN_ID || 'demo';
-const DEMO_LOGIN_PASSWORD = process.env.DEMO_LOGIN_PASSWORD || '1234';
+const DEMO_LOGIN_ID = process.env.DEMO_LOGIN_ID || '';
+const DEMO_LOGIN_PASSWORD = process.env.DEMO_LOGIN_PASSWORD || '';
 
 app.post('/api/login', async (req, res) => {
   const { loginId, password } = req.body || {};
@@ -437,7 +437,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         password:
  *           type: string
  *           format: password
- *           example: '1234'
+ *           example: '12345'
  *     LoginResponse:
  *       type: object
  *       properties:
