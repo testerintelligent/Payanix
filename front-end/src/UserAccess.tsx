@@ -226,7 +226,7 @@ const UserAccess: React.FC = () => {
                         u.role === "Admin"
                           ? "Admins can open every tile"
                           : u.role === "Manager"
-                          ? "Managers can view every tile (read-only)"
+                          ? "Managers can enter data in every tile; summary pages are view-only"
                           : ""
                       }
                       placement="top-start"

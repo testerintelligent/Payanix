@@ -84,13 +84,13 @@ function App() {
     () => sessionStorage.getItem("isAuthenticated") === "true" && userRole !== null
   );
   // "Admin" can open every page.
-  // "Manager" can view every page except the form entry pages, and cannot edit/delete.
+  // "Manager" can enter data in every form entry page and view (but not edit/delete)
+  // the data on every other page except User Access.
   // "User" can only open the form entry pages (Add Training, Candidate Assessment,
   // PRISM Entry) of the tiles granted on the User Access page.
   const isAdmin = userRole === "Admin";
   const isManager = userRole === "Manager";
   const canViewSummaries = isAdmin || isManager;
-  const canEnterData = !isManager;
   // Home-page tiles this user was granted on the User Access page (Admin has all).
   const [tileAccess, setTileAccess] = useState<TileKey[]>(() => {
     try {
@@ -211,7 +211,7 @@ function App() {
     setDraftCandidate(null);
     setIsEphemeralDraft(false);
     setSection("hiring");
-    if (!isAdmin) {
+    if (!canViewSummaries) {
       // Users can't open Candidate Summary: start a fresh assessment instead.
       setCandidateFormKey((k) => k + 1);
       setShowRecruitment(true);
@@ -277,7 +277,7 @@ function App() {
   };
 
   const handleClose = () => {
-    if (!isAdmin) {
+    if (!canViewSummaries) {
       // Users can't open Training Summary: reset to a blank Add Training form.
       handleOpen();
       return;
@@ -565,13 +565,11 @@ function App() {
     },
   ];
 
-  // Form entry pages: hidden from Managers (view-only role).
-  const FORM_ENTRY_KEYS = ["form", "recruitment", "prismEntry"];
   const visibleNavItems = navItems.filter((item) => {
     if (item.section !== section) return false;
     if (isAdmin) return true;
     if (item.key === "userAccess") return false;
-    if (isManager) return !FORM_ENTRY_KEYS.includes(item.key);
+    if (isManager) return true;
     return !item.adminOnly && canAccess(item.section as TileKey);
   });
 
@@ -687,13 +685,9 @@ function App() {
                   {canAccess("hiring") && (
                   <Box
                     onClick={() => {
+                      setEditingCandidate(draftCandidate);
                       resetViews();
                       setSection("hiring");
-                      if (isManager) {
-                        setShowCandidateSummary(true);
-                        return;
-                      }
-                      setEditingCandidate(draftCandidate);
                       setShowRecruitment(true);
                     }}
                     sx={{
@@ -748,10 +742,6 @@ function App() {
                     onClick={() => {
                       resetViews();
                       setSection("training");
-                      if (isManager) {
-                        setShowTable(true);
-                        return;
-                      }
                       setShowForm(true);
                       handleOpen();
                     }}
@@ -864,10 +854,6 @@ function App() {
                       resetViews();
                       setEditingPrism(null);
                       setSection("prism");
-                      if (isManager) {
-                        setShowPrismSummary(true);
-                        return;
-                      }
                       setShowPrism(true);
                     }}
                     sx={{
@@ -977,7 +963,7 @@ function App() {
               </Box>
             </Box>
           )}
-          {canEnterData && canAccess("prism") && showPrism && (
+          {canAccess("prism") && showPrism && (
             <Prism
               editingRecord={editingPrism}
               onEditDone={() => {
@@ -1568,7 +1554,7 @@ function App() {
               />
             </>
           )}
-          {canEnterData && canAccess("training") && showForm && (
+          {canAccess("training") && showForm && (
             <Box
               sx={{
                 mt: 4,
@@ -1975,7 +1961,7 @@ function App() {
             </>
           )}
           {canViewSummaries && showExecutive && <ExecutiveDashboard trainings={trainings} />}
-          {canEnterData && canAccess("hiring") && showRecruitment && (
+          {canAccess("hiring") && showRecruitment && (
             <CandidateAssessment
               key={candidateFormKey}
               editingCandidate={editingCandidate}
