@@ -125,16 +125,18 @@ app.post('/api/login', async (req, res) => {
     return res.status(400).json({ error: 'Login ID and password are required.' });
   }
   if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
-    return res.json({ success: true, message: 'Login successful.', role: 'Admin' });
+    return res.json({
+      success: true,
+      message: 'Login successful.',
+      role: 'Admin',
+      tileAccess: [...TILE_KEYS],
+    });
   }
   try {
     const user = await RegisteredUser.findOne({ email: String(loginId).trim().toLowerCase() });
     if (user && (await verifyPassword(String(password), user.passwordHash))) {
-      return res.json({
-        success: true,
-        message: 'Login successful.',
-        role: USER_ROLES.includes(user.role) ? user.role : 'User',
-      });
+      const { role, tileAccess } = serializeUser(user);
+      return res.json({ success: true, message: 'Login successful.', role, tileAccess });
     }
     res.status(401).json({ error: 'Invalid login ID or password.' });
   } catch (err) {
@@ -146,15 +148,38 @@ app.post('/api/login', async (req, res) => {
 const crypto = require('crypto');
 // "Admin" can access every page; "User" can only access the form entry pages.
 const USER_ROLES = ['Admin', 'User'];
+// Home-page tiles that can be granted per user from the User Access page.
+const TILE_KEYS = ['hiring', 'training', 'onboarding', 'prism'];
+const LEGACY_USER_TILES = ['hiring', 'training', 'prism'];
 const registeredUserSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: USER_ROLES, default: 'User' },
+    // Home-page tiles this user may open (ignored for "Admin", who can open all).
+    // Left unset for users created before tile access existed; see effectiveTileAccess.
+    tileAccess: { type: [{ type: String, enum: TILE_KEYS }], default: undefined },
   },
   { timestamps: true }
 );
 const RegisteredUser = mongoose.model('RegisteredUser', registeredUserSchema, 'registeredUser');
+
+// Users created before tile access existed keep the tiles they could already open.
+const effectiveTileAccess = (user) => {
+  if (user.role === 'Admin') return [...TILE_KEYS];
+  if (!Array.isArray(user.tileAccess)) return [...LEGACY_USER_TILES];
+  return TILE_KEYS.filter((t) => user.tileAccess.includes(t));
+};
+
+// Public shape of a registered user (password hashes are never returned).
+const serializeUser = (user) => ({
+  _id: user._id,
+  email: user.email,
+  role: USER_ROLES.includes(user.role) ? user.role : 'User',
+  tileAccess: effectiveTileAccess(user),
+  createdAt: user.createdAt,
+});
+const USER_PUBLIC_FIELDS = { email: 1, role: 1, tileAccess: 1, createdAt: 1 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -182,15 +207,8 @@ const verifyPassword = (password, stored) =>
 // User Access: list of registered users and their roles (password hashes are never returned).
 app.get('/api/registered-users', async (req, res) => {
   try {
-    const users = await RegisteredUser.find({}, { email: 1, role: 1, createdAt: 1 }).sort({ createdAt: -1 });
-    res.json(
-      users.map((u) => ({
-        _id: u._id,
-        email: u.email,
-        role: USER_ROLES.includes(u.role) ? u.role : 'User',
-        createdAt: u.createdAt,
-      }))
-    );
+    const users = await RegisteredUser.find({}, USER_PUBLIC_FIELDS).sort({ createdAt: -1 });
+    res.json(users.map(serializeUser));
   } catch (err) {
     res.status(500).json({ error: 'Failed to load registered users.' });
   }
@@ -209,14 +227,40 @@ app.patch('/api/registered-users/:id/role', async (req, res) => {
     const user = await RegisteredUser.findByIdAndUpdate(
       req.params.id,
       { role },
-      { new: true, runValidators: true, projection: { email: 1, role: 1, createdAt: 1 } }
+      { new: true, runValidators: true, projection: USER_PUBLIC_FIELDS }
     );
     if (!user) {
       return res.status(404).json({ error: 'User not found.' });
     }
-    res.json({ _id: user._id, email: user.email, role: user.role, createdAt: user.createdAt });
+    res.json(serializeUser(user));
   } catch (err) {
     res.status(500).json({ error: 'Failed to update role.' });
+  }
+});
+
+// User Access: set which home-page tiles a registered user may open.
+app.patch('/api/registered-users/:id/tile-access', async (req, res) => {
+  const { tileAccess } = req.body || {};
+  if (!Array.isArray(tileAccess) || tileAccess.some((t) => !TILE_KEYS.includes(t))) {
+    return res
+      .status(400)
+      .json({ error: `tileAccess must be a list of: ${TILE_KEYS.join(', ')}.` });
+  }
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid user id.' });
+  }
+  try {
+    const user = await RegisteredUser.findByIdAndUpdate(
+      req.params.id,
+      { tileAccess: TILE_KEYS.filter((t) => tileAccess.includes(t)) },
+      { new: true, runValidators: true, projection: USER_PUBLIC_FIELDS }
+    );
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json(serializeUser(user));
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update tile access.' });
   }
 });
 
@@ -256,7 +300,13 @@ app.post('/api/register', async (req, res) => {
     }
     const passwordHash = await hashPassword(String(password));
     // Sign-up always creates a "User"; any role sent by the client is ignored.
-    const user = await RegisteredUser.create({ email: normalizedEmail, passwordHash, role: 'User' });
+    // New users start with no tiles; an admin grants them from the User Access page.
+    const user = await RegisteredUser.create({
+      email: normalizedEmail,
+      passwordHash,
+      role: 'User',
+      tileAccess: [],
+    });
     res.status(201).json({
       success: true,
       message: 'User registered successfully.',
@@ -594,6 +644,12 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *           type: string
  *           enum: [Admin, User]
  *           example: Admin
+ *         tileAccess:
+ *           type: array
+ *           description: Home-page tiles this user may open (all tiles for Admin)
+ *           items:
+ *             type: string
+ *             enum: [hiring, training, onboarding, prism]
  */
 
 /**
@@ -662,6 +718,41 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         description: Role updated; returns the user (without password hash)
  *       400:
  *         description: Invalid role or user id
+ *       404:
+ *         description: User not found
+ */
+
+/**
+ * @swagger
+ * /api/registered-users/{id}/tile-access:
+ *   patch:
+ *     summary: Set which home-page tiles a registered user may open
+ *     description: Users with role "User" only see (and can work in) the tiles listed here. Admins always have every tile.
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [tileAccess]
+ *             properties:
+ *               tileAccess:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   enum: [hiring, training, onboarding, prism]
+ *     responses:
+ *       200:
+ *         description: Tile access updated; returns the user (without password hash)
+ *       400:
+ *         description: Invalid tile list or user id
  *       404:
  *         description: User not found
  */

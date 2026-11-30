@@ -40,7 +40,7 @@ import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { exportToExcel } from "./exportToExcel";
-import Login, { UserRole } from "./Login";
+import Login, { TileKey, UserRole, toTileAccess } from "./Login";
 import ExecutiveDashboard from "./ExecutiveDashboard";
 import CandidateAssessment, { Candidate } from "./CandidateAssessment";
 import CandidateSummary from "./CandidateSummary";
@@ -86,6 +86,15 @@ function App() {
   // "Admin" can open every page; "User" can only open the form entry pages
   // (Add Training, Candidate Assessment, PRISM Entry).
   const isAdmin = userRole === "Admin";
+  // Home-page tiles this user was granted on the User Access page (Admin has all).
+  const [tileAccess, setTileAccess] = useState<TileKey[]>(() => {
+    try {
+      return toTileAccess(JSON.parse(sessionStorage.getItem("tileAccess") || "[]"));
+    } catch {
+      return [];
+    }
+  });
+  const canAccess = (tile: TileKey) => isAdmin || tileAccess.includes(tile);
   // Bumped to remount the Candidate Assessment form with a blank state.
   const [candidateFormKey, setCandidateFormKey] = useState(0);
   const [trainings, setTrainings] = useState<Training[]>([]);
@@ -412,7 +421,9 @@ function App() {
   const handleLogout = () => {
     sessionStorage.removeItem("isAuthenticated");
     sessionStorage.removeItem("userRole");
+    sessionStorage.removeItem("tileAccess");
     setUserRole(null);
+    setTileAccess([]);
     setIsAuthenticated(false);
   };
 
@@ -551,16 +562,19 @@ function App() {
 
   const visibleNavItems = navItems.filter(
     (item) =>
-      item.section === section && (isAdmin || !item.adminOnly)
+      item.section === section &&
+      (isAdmin || (!item.adminOnly && canAccess(item.section as TileKey)))
   );
 
   if (!isAuthenticated) {
     return (
       <Login
-        onLogin={(role) => {
+        onLogin={(role, tiles) => {
           sessionStorage.setItem("isAuthenticated", "true");
           sessionStorage.setItem("userRole", role);
+          sessionStorage.setItem("tileAccess", JSON.stringify(tiles));
           setUserRole(role);
+          setTileAccess(tiles);
           setIsAuthenticated(true);
           handleGoHome();
         }}
@@ -661,6 +675,7 @@ function App() {
                     gap: "31px",
                   }}
                 >
+                  {canAccess("hiring") && (
                   <Box
                     onClick={() => {
                       setEditingCandidate(draftCandidate);
@@ -714,6 +729,8 @@ function App() {
                       Assess and manage candidates
                     </Typography>
                   </Box>
+                  )}
+                  {canAccess("training") && (
                   <Box
                     onClick={() => {
                       resetViews();
@@ -768,7 +785,8 @@ function App() {
                       Add and track employee training
                     </Typography>
                   </Box>
-                  {isAdmin && (
+                  )}
+                  {canAccess("onboarding") && (
                   <Box
                     onClick={() => {
                       resetViews();
@@ -823,6 +841,7 @@ function App() {
                     </Typography>
                   </Box>
                   )}
+                  {canAccess("prism") && (
                   <Box
                     onClick={() => {
                       resetViews();
@@ -877,6 +896,7 @@ function App() {
                       Open the PRISM workspace
                     </Typography>
                   </Box>
+                  )}
                   {isAdmin && (
                   <Box
                     onClick={() => {
@@ -936,7 +956,7 @@ function App() {
               </Box>
             </Box>
           )}
-          {showPrism && (
+          {canAccess("prism") && showPrism && (
             <Prism
               editingRecord={editingPrism}
               onEditDone={() => {
@@ -956,7 +976,7 @@ function App() {
             />
           )}
           {isAdmin && showUserAccess && <UserAccess />}
-          {isAdmin && showOnboarding && (
+          {canAccess("onboarding") && showOnboarding && (
             <Typography
               variant="h6"
               sx={{ color: "#6846C6", fontWeight: 700, mt: 2 }}
@@ -1522,7 +1542,7 @@ function App() {
               />
             </>
           )}
-          {showForm && (
+          {canAccess("training") && showForm && (
             <Box
               sx={{
                 mt: 4,
@@ -1929,7 +1949,7 @@ function App() {
             </>
           )}
           {isAdmin && showExecutive && <ExecutiveDashboard trainings={trainings} />}
-          {showRecruitment && (
+          {canAccess("hiring") && showRecruitment && (
             <CandidateAssessment
               key={candidateFormKey}
               editingCandidate={editingCandidate}

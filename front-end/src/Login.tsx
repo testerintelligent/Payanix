@@ -22,8 +22,22 @@ import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 
 export type UserRole = "Admin" | "User";
 
+// Home-page tiles that an admin can grant per user on the User Access page.
+export type TileKey = "hiring" | "training" | "onboarding" | "prism";
+export const TILES: { key: TileKey; label: string }[] = [
+  { key: "hiring", label: "Hiring" },
+  { key: "training", label: "Training" },
+  { key: "onboarding", label: "Project On Boarding" },
+  { key: "prism", label: "PRISM" },
+];
+export const TILE_KEYS: TileKey[] = TILES.map((t) => t.key);
+
+// Keeps only known tile keys (drops anything unexpected from storage or the API).
+export const toTileAccess = (value: unknown): TileKey[] =>
+  Array.isArray(value) ? TILE_KEYS.filter((k) => value.includes(k)) : [];
+
 interface LoginProps {
-  onLogin: (role: UserRole) => void;
+  onLogin: (role: UserRole, tileAccess: TileKey[]) => void;
 }
 
 function Login({ onLogin }: LoginProps) {
@@ -109,7 +123,8 @@ function Login({ onLogin }: LoginProps) {
         loginId,
         password,
       });
-      onLogin(res.data?.role === "Admin" ? "Admin" : "User");
+      const role: UserRole = res.data?.role === "Admin" ? "Admin" : "User";
+      onLogin(role, role === "Admin" ? TILE_KEYS : toTileAccess(res.data?.tileAccess));
     } catch (err) {
       setLoading(false);
       setError("Invalid login ID or password.");

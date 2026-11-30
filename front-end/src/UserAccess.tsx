@@ -4,12 +4,14 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   MenuItem,
   Paper,
@@ -25,6 +27,7 @@ import {
   Typography,
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
+import { TILES, TileKey } from "./Login";
 
 type Role = "Admin" | "User";
 const ROLES: Role[] = ["Admin", "User"];
@@ -33,6 +36,7 @@ interface RegisteredUser {
   _id: string;
   email: string;
   role: Role;
+  tileAccess: TileKey[];
   createdAt?: string;
 }
 
@@ -88,7 +92,11 @@ const UserAccess: React.FC = () => {
         { role }
       );
       setUsers((list) =>
-        list.map((u) => (u._id === user._id ? { ...u, role: res.data.role } : u))
+        list.map((u) =>
+          u._id === user._id
+            ? { ...u, role: res.data.role, tileAccess: res.data.tileAccess ?? u.tileAccess }
+            : u
+        )
       );
       setNotice(`${user.email} is now ${res.data.role}.`);
     } catch (err) {
@@ -96,6 +104,33 @@ const UserAccess: React.FC = () => {
         ? (err.response?.data as { error?: string } | undefined)?.error
         : undefined;
       setError(message || `Could not change the role of ${user.email}.`);
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleTileToggle = async (user: RegisteredUser, tile: TileKey, enabled: boolean) => {
+    const current = user.tileAccess ?? [];
+    const next = TILES.map((t) => t.key).filter((k) =>
+      k === tile ? enabled : current.includes(k)
+    );
+    setSavingId(user._id);
+    setError(null);
+    try {
+      const res = await axios.patch<RegisteredUser>(
+        `${process.env.REACT_APP_API_BASE_URL}/api/registered-users/${user._id}/tile-access`,
+        { tileAccess: next }
+      );
+      setUsers((list) =>
+        list.map((u) => (u._id === user._id ? { ...u, tileAccess: res.data.tileAccess } : u))
+      );
+      const label = TILES.find((t) => t.key === tile)?.label ?? tile;
+      setNotice(`${label} access ${enabled ? "granted to" : "removed from"} ${user.email}.`);
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? (err.response?.data as { error?: string } | undefined)?.error
+        : undefined;
+      setError(message || `Could not update tile access for ${user.email}.`);
     } finally {
       setSavingId(null);
     }
@@ -128,6 +163,7 @@ const UserAccess: React.FC = () => {
               <TableCell sx={{ fontWeight: 700, width: 60 }}>S.No</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Email ID</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Tile Access</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Registered On</TableCell>
               <TableCell sx={{ fontWeight: 700 }} align="center">
                 Actions
@@ -137,13 +173,13 @@ const UserAccess: React.FC = () => {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={5} align="center">
+                <TableCell colSpan={6} align="center">
                   <CircularProgress size={24} sx={{ color: "#6846C6" }} />
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} align="center" sx={{ color: "#6B7280" }}>
+                <TableCell colSpan={6} align="center" sx={{ color: "#6B7280" }}>
                   No registered users yet
                 </TableCell>
               </TableRow>
@@ -181,6 +217,32 @@ const UserAccess: React.FC = () => {
                         <CircularProgress size={18} sx={{ color: "#6846C6" }} />
                       )}
                     </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Tooltip
+                      title={u.role === "Admin" ? "Admins can open every tile" : ""}
+                      placement="top-start"
+                    >
+                      <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 1 }}>
+                        {TILES.map((t) => (
+                          <FormControlLabel
+                            key={t.key}
+                            label={t.label}
+                            disabled={u.role === "Admin" || savingId === u._id}
+                            sx={{ m: 0, "& .MuiFormControlLabel-label": { fontSize: "0.85rem" } }}
+                            control={
+                              <Checkbox
+                                size="small"
+                                checked={u.role === "Admin" || (u.tileAccess ?? []).includes(t.key)}
+                                onChange={(e) => handleTileToggle(u, t.key, e.target.checked)}
+                                inputProps={{ "aria-label": `${t.label} access for ${u.email}` }}
+                                sx={{ color: "#6846C6", "&.Mui-checked": { color: "#6846C6" } }}
+                              />
+                            }
+                          />
+                        ))}
+                      </Box>
+                    </Tooltip>
                   </TableCell>
                   <TableCell>{formatDate(u.createdAt)}</TableCell>
                   <TableCell align="center">
