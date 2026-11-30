@@ -40,7 +40,13 @@ import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { exportToExcel } from "./exportToExcel";
-import Login, { TileKey, UserRole, isUserRole, toTileAccess } from "./Login";
+import Login, {
+  TileKey,
+  UserRole,
+  displayNameFromLoginId,
+  isUserRole,
+  toTileAccess,
+} from "./Login";
 import ExecutiveDashboard from "./ExecutiveDashboard";
 import CandidateAssessment, { Candidate } from "./CandidateAssessment";
 import CandidateSummary from "./CandidateSummary";
@@ -99,6 +105,8 @@ function App() {
       return [];
     }
   });
+  // Name shown next to "Welcome" on the home page (derived from the login email ID).
+  const [userName, setUserName] = useState(() => sessionStorage.getItem("userName") || "");
   // Admins open every tile; Managers and Users only the tiles checked on User Access.
   const canAccess = (tile: TileKey) => isAdmin || tileAccess.includes(tile);
   // Bumped to remount the Candidate Assessment form with a blank state.
@@ -428,6 +436,8 @@ function App() {
     sessionStorage.removeItem("isAuthenticated");
     sessionStorage.removeItem("userRole");
     sessionStorage.removeItem("tileAccess");
+    sessionStorage.removeItem("userName");
+    setUserName("");
     setUserRole(null);
     setTileAccess([]);
     setIsAuthenticated(false);
@@ -577,7 +587,10 @@ function App() {
   if (!isAuthenticated) {
     return (
       <Login
-        onLogin={(role, tiles) => {
+        onLogin={(role, tiles, loginId) => {
+          const name = displayNameFromLoginId(loginId);
+          sessionStorage.setItem("userName", name);
+          setUserName(name);
           sessionStorage.setItem("isAuthenticated", "true");
           sessionStorage.setItem("userRole", role);
           sessionStorage.setItem("tileAccess", JSON.stringify(tiles));
@@ -671,7 +684,7 @@ function App() {
                   variant="h5"
                   sx={{ color: "#6846C6", fontWeight: 700, mb: 0.5 }}
                 >
-                  Welcome
+                  {userName ? `Welcome, ${userName}` : "Welcome"}
                 </Typography>
                 <Typography variant="body2" sx={{ color: "#6B7280", mb: 3 }}>
                   Choose where you'd like to go

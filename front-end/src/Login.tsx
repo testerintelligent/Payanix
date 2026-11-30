@@ -39,8 +39,15 @@ export const TILE_KEYS: TileKey[] = TILES.map((t) => t.key);
 export const toTileAccess = (value: unknown): TileKey[] =>
   Array.isArray(value) ? TILE_KEYS.filter((k) => value.includes(k)) : [];
 
+// Display name from a login ID: the text before the first "." (and before "@"),
+// with its first letter in upper case, e.g. "john.smith@x.com" -> "John".
+export const displayNameFromLoginId = (loginId: string): string => {
+  const name = loginId.trim().split("@")[0].split(".")[0];
+  return name ? name.charAt(0).toUpperCase() + name.slice(1).toLowerCase() : "";
+};
+
 interface LoginProps {
-  onLogin: (role: UserRole, tileAccess: TileKey[]) => void;
+  onLogin: (role: UserRole, tileAccess: TileKey[], loginId: string) => void;
 }
 
 function Login({ onLogin }: LoginProps) {
@@ -140,7 +147,11 @@ function Login({ onLogin }: LoginProps) {
         password,
       });
       const role: UserRole = isUserRole(res.data?.role) ? res.data.role : "User";
-      onLogin(role, role === "Admin" ? TILE_KEYS : toTileAccess(res.data?.tileAccess));
+      onLogin(
+        role,
+        role === "Admin" ? TILE_KEYS : toTileAccess(res.data?.tileAccess),
+        loginId.trim()
+      );
     } catch (err) {
       setLoading(false);
       setError("Invalid login ID or password.");
