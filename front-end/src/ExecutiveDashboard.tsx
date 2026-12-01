@@ -165,9 +165,12 @@ export const MultiSeriesTrendChart: React.FC<{
   series: ChartSeries[];
   emptyMessage?: string;
   ariaLabel?: string;
+  // Prints each point's value just above it.
+  showDataLabels?: boolean;
 }> = ({
   categories,
   series,
+  showDataLabels = false,
   emptyMessage = "No training records with an end date yet.",
   ariaLabel = "Line chart of training completions and in-progress trainings over time",
 }) => {
@@ -412,6 +415,20 @@ export const MultiSeriesTrendChart: React.FC<{
                       <title>{`${s.name} • ${formatDate(categories[i])}: ${v}`}</title>
                     </circle>
                   ))}
+                  {showDataLabels &&
+                    s.values.map((v, i) => (
+                      <text
+                        key={`${s.name}-${categories[i]}-label`}
+                        x={xOf(i)}
+                        y={yOf(v) - 12}
+                        textAnchor="middle"
+                        fontSize={12}
+                        fontWeight={700}
+                        fill={s.color}
+                      >
+                        {v}
+                      </text>
+                    ))}
                 </g>
               );
             })}

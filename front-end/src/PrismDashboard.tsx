@@ -4,7 +4,7 @@ import { Alert, Box, Paper, Typography } from "@mui/material";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
+import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import { MultiSeriesTrendChart, StatCard } from "./ExecutiveDashboard";
 import { PRISM_API_URL, PrismRecord } from "./prismShared";
 
@@ -26,12 +26,12 @@ const PrismDashboard: React.FC = () => {
       .catch(() => setError("Could not load PRISM records."));
   }, []);
 
-  const presentCount = useMemo(
-    () => records.filter((r) => r.attendance === "Present").length,
+  const goodCount = useMemo(
+    () => records.filter((r) => r.overallFeedback === "Good").length,
     [records]
   );
-  const absentCount = useMemo(
-    () => records.filter((r) => r.attendance === "Absent").length,
+  const needImprovementCount = useMemo(
+    () => records.filter((r) => r.overallFeedback === "Need Improvement").length,
     [records]
   );
 
@@ -87,14 +87,14 @@ const PrismDashboard: React.FC = () => {
         />
         <StatCard
           icon={<CheckCircleIcon />}
-          label="Present"
-          value={presentCount}
+          label="Good"
+          value={goodCount}
           accent="#887bab"
         />
         <StatCard
-          icon={<CancelIcon />}
-          label="Absent"
-          value={absentCount}
+          icon={<TrendingUpIcon />}
+          label="Need Improvement"
+          value={needImprovementCount}
           accent="#4299e1"
         />
       </Box>
@@ -128,6 +128,7 @@ const PrismDashboard: React.FC = () => {
             categories={trend.categories}
             series={trend.series}
             emptyMessage="No PRISM entries yet."
+            showDataLabels
             ariaLabel="Line chart of the number of PRISM entries per session date"
           />
         </Box>
