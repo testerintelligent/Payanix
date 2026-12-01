@@ -22,7 +22,7 @@ import {
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import VisibilityIcon from "@mui/icons-material/Visibility";
-import { PRISM_API_URL, PrismRecord, formatSessionDate, ratingFields } from "./prismShared";
+import { PRISM_API_URL, PrismRecord, formatSessionDate, ratingFields, totalScore } from "./prismShared";
 
 interface PrismSummaryProps {
   onEdit: (record: PrismRecord) => void;
@@ -70,6 +70,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
         ...ratingFields.map(
           ({ key, label }) => [label, viewing[key] ?? "-"] as [string, React.ReactNode]
         ),
+        ["TotalScore", totalScore(viewing) ?? "-"],
         ["Overall Feedback", viewing.overallFeedback || "-"],
         ["Area of Improvement", viewing.areaOfImprovement || "-"],
       ]
@@ -101,6 +102,9 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
                   {label}
                 </TableCell>
               ))}
+              <TableCell sx={{ fontWeight: 700 }} align="center">
+                TotalScore
+              </TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Overall Feedback</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Area of Improvement</TableCell>
               <TableCell sx={{ fontWeight: 700 }} align="center">
@@ -111,7 +115,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
           <TableBody>
             {records.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
+                <TableCell colSpan={9 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
                   No PRISM entries yet
                 </TableCell>
               </TableRow>
@@ -128,6 +132,9 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
                       {r[key] ?? "-"}
                     </TableCell>
                   ))}
+                  <TableCell align="center" sx={{ fontWeight: 700 }}>
+                    {totalScore(r) ?? "-"}
+                  </TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{r.overallFeedback || "-"}</TableCell>
                   <TableCell
                     sx={{

@@ -34,6 +34,17 @@ export interface PrismRecord {
   areaOfImprovement: string;
 }
 
+// Sum of the five rating fields. Unrated fields are skipped; returns null
+// when nothing has been rated (e.g. Absent entries).
+export const totalScore = (record: PrismRecord): number | null => {
+  const values = ratingFields
+    .map(({ key }) => record[key])
+    .filter((v) => v !== "" && v !== null && v !== undefined)
+    .map(Number)
+    .filter((n) => !Number.isNaN(n));
+  return values.length ? values.reduce((sum, n) => sum + n, 0) : null;
+};
+
 // Dates are stored as midnight UTC, so format them in UTC to avoid
 // showing the previous day in time zones behind UTC.
 export const formatSessionDate = (value: string) =>
