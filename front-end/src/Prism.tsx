@@ -116,7 +116,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
   return (
     <Box sx={{ mt: 2 }}>
       <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700, mb: 2 }}>
-        {isEditing ? "Edit PRISM Entry" : "PRISM"}
+        {isEditing ? "Edit PRISM Entry" : "PRISM : Presenting, Reasoning, Influencing, Speaking, Messaging"}
       </Typography>
 
       <Paper
