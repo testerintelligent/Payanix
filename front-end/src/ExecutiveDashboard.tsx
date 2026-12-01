@@ -79,7 +79,7 @@ const Sparkline: React.FC<{ data: number[]; color?: string }> = ({
   );
 };
 
-const StatCard: React.FC<{
+export const StatCard: React.FC<{
   icon: React.ReactNode;
   label: string;
   value: number;
@@ -160,10 +160,17 @@ const StatCard: React.FC<{
   </Paper>
 );
 
-const MultiSeriesTrendChart: React.FC<{
+export const MultiSeriesTrendChart: React.FC<{
   categories: string[];
   series: ChartSeries[];
-}> = ({ categories, series }) => {
+  emptyMessage?: string;
+  ariaLabel?: string;
+}> = ({
+  categories,
+  series,
+  emptyMessage = "No training records with an end date yet.",
+  ariaLabel = "Line chart of training completions and in-progress trainings over time",
+}) => {
   // Measure the wrapper so the chart always renders at 100% of the space
   // its container gives it, instead of a fixed pixel size.
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -192,7 +199,17 @@ const MultiSeriesTrendChart: React.FC<{
   const innerHeight = height - margin.top - margin.bottom;
 
   const formatDate = (iso: string) => {
-    // categories are "YYYY-MM" month buckets
+    // categories are "YYYY-MM-DD" day buckets or "YYYY-MM" month buckets
+    if (iso.length === 10) {
+      const day = new Date(`${iso}T00:00:00Z`);
+      if (Number.isNaN(day.getTime())) return iso;
+      return day.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+    }
     const d = new Date(`${iso}-01`);
     if (Number.isNaN(d.getTime())) return iso;
     return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
@@ -201,9 +218,7 @@ const MultiSeriesTrendChart: React.FC<{
   if (categories.length === 0) {
     return (
       <Box sx={{ py: 3, textAlign: "center", color: "#94a3b8" }}>
-        <Typography variant="body1">
-          No training records with an end date yet.
-        </Typography>
+        <Typography variant="body1">{emptyMessage}</Typography>
       </Box>
     );
   }
@@ -303,7 +318,7 @@ const MultiSeriesTrendChart: React.FC<{
           height="100%"
           preserveAspectRatio="none"
           role="img"
-          aria-label="Line chart of training completions and in-progress trainings over time"
+          aria-label={ariaLabel}
         >
           <defs>
             <linearGradient id="execTrendFill" x1="0" y1="0" x2="0" y2="1">

@@ -53,6 +53,7 @@ import CandidateSummary from "./CandidateSummary";
 import SelectedCandidates from "./SelectedCandidates";
 import Prism from "./Prism";
 import PrismSummary from "./PrismSummary";
+import PrismDashboard from "./PrismDashboard";
 import UserAccess from "./UserAccess";
 import { PrismRecord } from "./prismShared";
 import { useElementHeight } from "./useElementHeight";
@@ -139,6 +140,7 @@ function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
+  const [showPrismDashboard, setShowPrismDashboard] = useState(false);
   const [showUserAccess, setShowUserAccess] = useState(false);
   // PRISM record being edited in the PRISM form (null = creating a new entry).
   const [editingPrism, setEditingPrism] = useState<PrismRecord | null>(null);
@@ -423,6 +425,7 @@ function App() {
     setShowOnboarding(false);
     setShowPrism(false);
     setShowPrismSummary(false);
+    setShowPrismDashboard(false);
     setShowUserAccess(false);
   };
 
@@ -559,6 +562,19 @@ function App() {
         resetViews();
         setSection("prism");
         setShowPrismSummary(true);
+      },
+    },
+    {
+      key: "prismDashboard",
+      adminOnly: true,
+      label: "Executive Dashboard",
+      icon: <TrendingUpIcon />,
+      active: showPrismDashboard,
+      section: "prism" as const,
+      onClick: () => {
+        resetViews();
+        setSection("prism");
+        setShowPrismDashboard(true);
       },
     },
     {
@@ -997,6 +1013,7 @@ function App() {
               }}
             />
           )}
+          {canViewSummaries && canAccess("prism") && showPrismDashboard && <PrismDashboard />}
           {isAdmin && showUserAccess && <UserAccess />}
           {canAccess("onboarding") && showOnboarding && (
             <Typography

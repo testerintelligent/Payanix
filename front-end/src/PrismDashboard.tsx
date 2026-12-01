@@ -1,0 +1,139 @@
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import { Alert, Box, Paper, Typography } from "@mui/material";
+import ShowChartIcon from "@mui/icons-material/ShowChart";
+import EventNoteIcon from "@mui/icons-material/EventNote";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import CancelIcon from "@mui/icons-material/Cancel";
+import { MultiSeriesTrendChart, StatCard } from "./ExecutiveDashboard";
+import { PRISM_API_URL, PrismRecord } from "./prismShared";
+
+// Session dates are stored as midnight UTC, so the first 10 characters of the
+// ISO string are the calendar date the entry belongs to.
+const dayKey = (value: string) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+};
+
+const PrismDashboard: React.FC = () => {
+  const [records, setRecords] = useState<PrismRecord[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    axios
+      .get<PrismRecord[]>(PRISM_API_URL)
+      .then((res) => setRecords(res.data))
+      .catch(() => setError("Could not load PRISM records."));
+  }, []);
+
+  const presentCount = useMemo(
+    () => records.filter((r) => r.attendance === "Present").length,
+    [records]
+  );
+  const absentCount = useMemo(
+    () => records.filter((r) => r.attendance === "Absent").length,
+    [records]
+  );
+
+  // Number of PRISM entries per session date, oldest first.
+  const trend = useMemo(() => {
+    const counts = new Map<string, number>();
+    records.forEach((r) => {
+      const key = r.sessionDate ? dayKey(r.sessionDate) : null;
+      if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    const categories = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b));
+    return {
+      categories,
+      series: [
+        {
+          name: "Entries",
+          color: "#6846C6",
+          values: categories.map((d) => counts.get(d) || 0),
+        },
+      ],
+    };
+  }, [records]);
+
+  return (
+    <Box
+      sx={{
+        pb: 1,
+        height: "100%",
+        maxHeight: "calc(100vh - 200px)",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "auto",
+      }}
+    >
+      <Box sx={{ width: "100%", mt: 0, mb: 0.5, flex: "0 0 auto" }}>
+        <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700 }}>
+          Executive PRISM Dashboard
+        </Typography>
+      </Box>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 1.5 }}>
+          {error}
+        </Alert>
+      )}
+
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mb: 1.5, flex: "0 0 auto" }}>
+        <StatCard
+          icon={<EventNoteIcon />}
+          label="Total PRISM Entries"
+          value={records.length}
+          accent="#6846C6"
+        />
+        <StatCard
+          icon={<CheckCircleIcon />}
+          label="Present"
+          value={presentCount}
+          accent="#887bab"
+        />
+        <StatCard
+          icon={<CancelIcon />}
+          label="Absent"
+          value={absentCount}
+          accent="#4299e1"
+        />
+      </Box>
+
+      <Paper
+        elevation={0}
+        sx={{
+          p: 2,
+          borderRadius: 3,
+          border: "1px solid #E7E3F1",
+          boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
+          background: "#ffffff",
+          flex: "1 1 auto",
+          minHeight: 360,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5, flex: "0 0 auto" }}>
+          <ShowChartIcon sx={{ color: "#6846C6" }} />
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#2d2540" }}>
+            PRISM Progress Over Time
+          </Typography>
+        </Box>
+        <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
+          Number of PRISM entries recorded for each session date
+        </Typography>
+        <Box sx={{ flex: "1 1 auto", minHeight: 240 }}>
+          <MultiSeriesTrendChart
+            categories={trend.categories}
+            series={trend.series}
+            emptyMessage="No PRISM entries yet."
+            ariaLabel="Line chart of the number of PRISM entries per session date"
+          />
+        </Box>
+      </Paper>
+    </Box>
+  );
+};
+
+export default PrismDashboard;
