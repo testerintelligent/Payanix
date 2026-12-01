@@ -25,9 +25,10 @@ interface CardTrend {
   periodLabel: string;
 }
 
-const Sparkline: React.FC<{ data: number[]; color?: string }> = ({
+export const Sparkline: React.FC<{ data: number[]; color?: string; ariaLabel?: string }> = ({
   data,
   color = "#6846C6",
+  ariaLabel = "Trend of completions over recent months",
 }) => {
   const gradientId = useId();
   const width = 120;
@@ -57,7 +58,7 @@ const Sparkline: React.FC<{ data: number[]; color?: string }> = ({
       height={height}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label="Trend of completions over recent months"
+      aria-label={ariaLabel}
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

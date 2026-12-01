@@ -54,6 +54,8 @@ import SelectedCandidates from "./SelectedCandidates";
 import Prism from "./Prism";
 import PrismSummary from "./PrismSummary";
 import PrismDashboard from "./PrismDashboard";
+import PrismPerformance from "./PrismPerformance";
+import LeaderboardIcon from "@mui/icons-material/Leaderboard";
 import UserAccess from "./UserAccess";
 import { PrismRecord } from "./prismShared";
 import { useElementHeight } from "./useElementHeight";
@@ -141,6 +143,7 @@ function App() {
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
   const [showPrismDashboard, setShowPrismDashboard] = useState(false);
+  const [showPrismPerformance, setShowPrismPerformance] = useState(false);
   const [showUserAccess, setShowUserAccess] = useState(false);
   // PRISM record being edited in the PRISM form (null = creating a new entry).
   const [editingPrism, setEditingPrism] = useState<PrismRecord | null>(null);
@@ -426,6 +429,7 @@ function App() {
     setShowPrism(false);
     setShowPrismSummary(false);
     setShowPrismDashboard(false);
+    setShowPrismPerformance(false);
     setShowUserAccess(false);
   };
 
@@ -575,6 +579,19 @@ function App() {
         resetViews();
         setSection("prism");
         setShowPrismDashboard(true);
+      },
+    },
+    {
+      key: "prismPerformance",
+      adminOnly: true,
+      label: "Performance",
+      icon: <LeaderboardIcon />,
+      active: showPrismPerformance,
+      section: "prism" as const,
+      onClick: () => {
+        resetViews();
+        setSection("prism");
+        setShowPrismPerformance(true);
       },
     },
     {
@@ -1014,6 +1031,7 @@ function App() {
             />
           )}
           {canViewSummaries && canAccess("prism") && showPrismDashboard && <PrismDashboard />}
+          {canViewSummaries && canAccess("prism") && showPrismPerformance && <PrismPerformance />}
           {isAdmin && showUserAccess && <UserAccess />}
           {canAccess("onboarding") && showOnboarding && (
             <Typography
