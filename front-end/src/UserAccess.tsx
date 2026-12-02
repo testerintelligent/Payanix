@@ -161,10 +161,16 @@ const UserAccess: React.FC = () => {
       )}
 
       <TableContainer component={Paper} sx={{ borderRadius: 3, border: "1px solid #E7E3F1" }}>
-        <Table size="small">
+        <Table
+          size="small"
+          sx={{
+            // Keep each user on a single line: no wrapping, compact padding.
+            "& .MuiTableCell-root": { whiteSpace: "nowrap", px: 1.25 },
+          }}
+        >
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, width: 60 }}>S.No</TableCell>
+              <TableCell sx={{ fontWeight: 700, width: 50 }}>S.No</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Email ID</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Tile Access</TableCell>
@@ -201,8 +207,9 @@ const UserAccess: React.FC = () => {
                         onChange={(e) => handleRoleChange(u, e.target.value as Role)}
                         inputProps={{ "aria-label": `Role for ${u.email}` }}
                         sx={{
-                          minWidth: 120,
+                          minWidth: 110,
                           fontWeight: 600,
+                          "& .MuiSelect-select": { py: 0.5 },
                           color: ROLE_COLORS[u.role].fg,
                           bgcolor: ROLE_COLORS[u.role].bg,
                           "& .MuiOutlinedInput-notchedOutline": { border: "none" },
@@ -231,20 +238,24 @@ const UserAccess: React.FC = () => {
                       }
                       placement="top-start"
                     >
-                      <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 1 }}>
+                      <Box sx={{ display: "flex", flexWrap: "nowrap", columnGap: 1.25 }}>
                         {TILES.map((t) => (
                           <FormControlLabel
                             key={t.key}
                             label={t.label}
                             disabled={u.role === "Admin" || savingId === u._id}
-                            sx={{ m: 0, "& .MuiFormControlLabel-label": { fontSize: "0.85rem" } }}
+                            sx={{
+                              m: 0,
+                              whiteSpace: "nowrap",
+                              "& .MuiFormControlLabel-label": { fontSize: "0.85rem" },
+                            }}
                             control={
                               <Checkbox
                                 size="small"
                                 checked={u.role === "Admin" || (u.tileAccess ?? []).includes(t.key)}
                                 onChange={(e) => handleTileToggle(u, t.key, e.target.checked)}
                                 inputProps={{ "aria-label": `${t.label} access for ${u.email}` }}
-                                sx={{ color: "#6846C6", "&.Mui-checked": { color: "#6846C6" } }}
+                                sx={{ p: 0.5, color: "#6846C6", "&.Mui-checked": { color: "#6846C6" } }}
                               />
                             }
                           />
