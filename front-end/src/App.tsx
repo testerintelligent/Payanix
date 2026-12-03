@@ -719,14 +719,16 @@ function App() {
                 >
                   {userName ? `Welcome, ${userName}` : "Welcome"}
                 </Typography>
-                <Typography variant="body2" sx={{ color: "#6B7280", mb: 3 }}>
+                <Typography variant="body2" sx={{ color: "#6B7280", mb: 2.5 }}>
                   Choose where you'd like to go
                 </Typography>
                 <Box
                   sx={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(2, 1fr)",
-                    gap: "31px",
+                    // Three tiles per row on desktop so every tile fits on
+                    // screen at 100% zoom; drops to fewer columns when narrow.
+                    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                    gap: "24px",
                   }}
                 >
                   {canAccess("hiring") && (
@@ -743,7 +745,7 @@ function App() {
                       borderRadius: 4,
                       border: "1px solid #E7E3F1",
                       boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
-                      p: 5.2,
+                      p: 3.5,
                       textAlign: "center",
                       animation: "zoomInCard 1s ease-out backwards",
                       transition:
@@ -758,8 +760,8 @@ function App() {
                       sx={{
                         bgcolor: "#F0EBFB",
                         color: "#6846C6",
-                        width: 73,
-                        height: 73,
+                        width: 64,
+                        height: 64,
                         mx: "auto",
                         mb: 2,
                       }}
@@ -771,14 +773,14 @@ function App() {
                       sx={{
                         fontWeight: 700,
                         color: "#1B1339",
-                        fontSize: "1.625rem",
+                        fontSize: "1.5rem",
                       }}
                     >
                       Hiring
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
                       Assess and manage candidates
                     </Typography>
@@ -798,7 +800,7 @@ function App() {
                       borderRadius: 4,
                       border: "1px solid #E7E3F1",
                       boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
-                      p: 5.2,
+                      p: 3.5,
                       textAlign: "center",
                       animation:
                         "zoomInCard 1s ease-out 0.15s backwards",
@@ -814,8 +816,8 @@ function App() {
                       sx={{
                         bgcolor: "#F0EBFB",
                         color: "#6846C6",
-                        width: 73,
-                        height: 73,
+                        width: 64,
+                        height: 64,
                         mx: "auto",
                         mb: 2,
                       }}
@@ -827,14 +829,14 @@ function App() {
                       sx={{
                         fontWeight: 700,
                         color: "#1B1339",
-                        fontSize: "1.625rem",
+                        fontSize: "1.5rem",
                       }}
                     >
                       Training
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
                       Add and track employee training
                     </Typography>
@@ -853,7 +855,7 @@ function App() {
                       borderRadius: 4,
                       border: "1px solid #E7E3F1",
                       boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
-                      p: 5.2,
+                      p: 3.5,
                       textAlign: "center",
                       animation:
                         "zoomInCard 1s ease-out 0.3s backwards",
@@ -869,8 +871,8 @@ function App() {
                       sx={{
                         bgcolor: "#F0EBFB",
                         color: "#6846C6",
-                        width: 73,
-                        height: 73,
+                        width: 64,
+                        height: 64,
                         mx: "auto",
                         mb: 2,
                       }}
@@ -882,14 +884,14 @@ function App() {
                       sx={{
                         fontWeight: 700,
                         color: "#1B1339",
-                        fontSize: "1.625rem",
+                        fontSize: "1.5rem",
                       }}
                     >
                       Project On Boarding
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
                       Onboard people to a project
                     </Typography>
@@ -909,7 +911,7 @@ function App() {
                       borderRadius: 4,
                       border: "1px solid #E7E3F1",
                       boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
-                      p: 5.2,
+                      p: 3.5,
                       textAlign: "center",
                       animation:
                         "zoomInCard 1s ease-out 0.45s backwards",
@@ -925,8 +927,8 @@ function App() {
                       sx={{
                         bgcolor: "#F0EBFB",
                         color: "#6846C6",
-                        width: 73,
-                        height: 73,
+                        width: 64,
+                        height: 64,
                         mx: "auto",
                         mb: 2,
                       }}
@@ -938,14 +940,14 @@ function App() {
                       sx={{
                         fontWeight: 700,
                         color: "#1B1339",
-                        fontSize: "1.625rem",
+                        fontSize: "1.5rem",
                       }}
                     >
                       PRISM
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
                       Open the PRISM workspace
                     </Typography>
@@ -964,7 +966,7 @@ function App() {
                       borderRadius: 4,
                       border: "1px solid #E7E3F1",
                       boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
-                      p: 5.2,
+                      p: 3.5,
                       textAlign: "center",
                       animation:
                         "zoomInCard 1s ease-out 0.6s backwards",
@@ -980,8 +982,8 @@ function App() {
                       sx={{
                         bgcolor: "#F0EBFB",
                         color: "#6846C6",
-                        width: 73,
-                        height: 73,
+                        width: 64,
+                        height: 64,
                         mx: "auto",
                         mb: 2,
                       }}
@@ -993,14 +995,14 @@ function App() {
                       sx={{
                         fontWeight: 700,
                         color: "#1B1339",
-                        fontSize: "1.625rem",
+                        fontSize: "1.5rem",
                       }}
                     >
                       User Access
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.14rem" }}
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
                       View registered users and roles
                     </Typography>
