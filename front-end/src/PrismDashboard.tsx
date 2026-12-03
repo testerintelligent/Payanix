@@ -59,11 +59,13 @@ const PrismDashboard: React.FC = () => {
     <Box
       sx={{
         pb: 1,
-        height: "100%",
-        maxHeight: "calc(100vh - 200px)",
+        // Fill the window below the top margin; the chart shrinks to fit so
+        // the page itself never needs a vertical scrollbar.
+        height: "calc(100vh - 40px)",
+        boxSizing: "border-box",
         display: "flex",
         flexDirection: "column",
-        overflow: "auto",
+        overflow: "hidden",
       }}
     >
       <Box sx={{ width: "100%", mt: 0, mb: 0.5, flex: "0 0 auto" }}>
@@ -108,7 +110,7 @@ const PrismDashboard: React.FC = () => {
           boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
           background: "#ffffff",
           flex: "1 1 auto",
-          minHeight: 360,
+          minHeight: 0,
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -123,7 +125,7 @@ const PrismDashboard: React.FC = () => {
         <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
           Number of PRISM entries recorded for each session date
         </Typography>
-        <Box sx={{ flex: "1 1 auto", minHeight: 240 }}>
+        <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>
           <MultiSeriesTrendChart
             categories={trend.categories}
             series={trend.series}
