@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
   Alert,
@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  MenuItem,
   Paper,
   Table,
   TableBody,
@@ -16,13 +17,79 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import VisibilityIcon from "@mui/icons-material/Visibility";
-import { PRISM_API_URL, PrismRecord, formatSessionDate, ratingFields, totalScore } from "./prismShared";
+import {
+  PRISM_API_URL,
+  PrismRecord,
+  activityTypes,
+  attendanceOptions,
+  formatSessionDate,
+  overallFeedbackOptions,
+  ratingFields,
+  ratingOptions,
+  totalScore,
+} from "./prismShared";
+import { useElementHeight } from "./useElementHeight";
+
+type FilterKey =
+  | "sessionDate"
+  | "presenterName"
+  | "mentorName"
+  | "activityType"
+  | "attendance"
+  | (typeof ratingFields)[number]["key"]
+  | "totalScore"
+  | "overallFeedback";
+
+const EMPTY_FILTERS: Record<FilterKey, string> = {
+  sessionDate: "",
+  presenterName: "",
+  mentorName: "",
+  activityType: "",
+  attendance: "",
+  confidence: "",
+  clarity: "",
+  sentenceFormation: "",
+  grammar: "",
+  pronunciation: "",
+  totalScore: "",
+  overallFeedback: "",
+};
+
+const contains = (value: unknown, query: string) =>
+  String(value ?? "").toLowerCase().includes(query.trim().toLowerCase());
+
+// Session dates are stored as midnight UTC; compare on the YYYY-MM-DD part.
+const sessionDay = (value: string) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+};
+
+const matchesFilters = (r: PrismRecord, f: Record<FilterKey, string>) =>
+  (!f.sessionDate || sessionDay(r.sessionDate) === f.sessionDate) &&
+  (!f.presenterName || contains(r.presenterName, f.presenterName)) &&
+  (!f.mentorName || contains(r.mentorName, f.mentorName)) &&
+  (!f.activityType || r.activityType === f.activityType) &&
+  (!f.attendance || r.attendance === f.attendance) &&
+  ratingFields.every(({ key }) => !f[key] || String(r[key] ?? "") === f[key]) &&
+  (!f.totalScore || String(totalScore(r) ?? "") === f.totalScore.trim()) &&
+  (!f.overallFeedback || r.overallFeedback === f.overallFeedback);
+
+// Placeholder shown in an empty select filter.
+const renderSelectValue = (selected: unknown) =>
+  selected === "" ? (
+    <Box component="span" sx={{ color: "#999", fontStyle: "italic" }}>
+      Filter
+    </Box>
+  ) : (
+    String(selected)
+  );
 
 interface PrismSummaryProps {
   onEdit: (record: PrismRecord) => void;
@@ -36,6 +103,50 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
   const [viewing, setViewing] = useState<PrismRecord | null>(null);
   const [deleting, setDeleting] = useState<PrismRecord | null>(null);
   const [deleteInProgress, setDeleteInProgress] = useState(false);
+  const [filters, setFilters] = useState<Record<FilterKey, string>>(EMPTY_FILTERS);
+  const [labelRowRef, labelRowHeight] = useElementHeight<HTMLTableRowElement>();
+
+  const setFilter = (key: FilterKey, value: string) =>
+    setFilters((f) => ({ ...f, [key]: value }));
+  const hasFilters = Object.values(filters).some(Boolean);
+
+  const filteredRecords = useMemo(
+    () => records.filter((r) => matchesFilters(r, filters)),
+    [records, filters]
+  );
+
+  const textFilter = (key: FilterKey, type: "text" | "date" | "number" = "text") => (
+    <TextField
+      size="small"
+      variant="outlined"
+      type={type}
+      placeholder={type === "date" ? undefined : "Filter"}
+      value={filters[key]}
+      onChange={(e) => setFilter(key, e.target.value)}
+      fullWidth
+      inputProps={{ "aria-label": `Filter by ${key}` }}
+    />
+  );
+
+  const selectFilter = (key: FilterKey, options: readonly (string | number)[]) => (
+    <TextField
+      size="small"
+      select
+      variant="outlined"
+      value={filters[key]}
+      onChange={(e) => setFilter(key, e.target.value)}
+      fullWidth
+      SelectProps={{ displayEmpty: true, renderValue: renderSelectValue }}
+      inputProps={{ "aria-label": `Filter by ${key}` }}
+    >
+      <MenuItem value="">All</MenuItem>
+      {options.map((o) => (
+        <MenuItem key={o} value={String(o)}>
+          {o}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
 
   const handleConfirmDelete = async () => {
     if (!deleting?._id) return;
@@ -88,10 +199,29 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
         </Alert>
       )}
 
-      <TableContainer component={Paper} sx={{ borderRadius: 3, border: "1px solid #E7E3F1" }}>
+      <TableContainer
+        component={Paper}
+        sx={{
+          borderRadius: 3,
+          border: "1px solid #E7E3F1",
+          maxHeight: "calc(100vh - 260px)",
+          overflowY: "auto",
+          scrollbarWidth: "thin",
+        }}
+      >
         <Table size="small">
           <TableHead>
-            <TableRow>
+            <TableRow
+              ref={labelRowRef}
+              sx={{
+                "& .MuiTableCell-root": {
+                  position: "sticky",
+                  top: 0,
+                  zIndex: 3,
+                  backgroundColor: "#ffffff",
+                },
+              }}
+            >
               <TableCell sx={{ fontWeight: 700 }}>Session Date</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Presenter Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Mentor Name</TableCell>
@@ -111,16 +241,56 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
                 Actions
               </TableCell>
             </TableRow>
+            <TableRow
+              sx={{
+                "& .MuiTableCell-root": {
+                  position: "sticky",
+                  top: labelRowHeight,
+                  zIndex: 2,
+                  backgroundColor: "#FBFAFE",
+                  py: 0.75,
+                },
+                "& .MuiInputBase-root": { height: 32, fontSize: "12px" },
+                "& .MuiSelect-select": { padding: "6px 8px" },
+              }}
+            >
+              <TableCell sx={{ minWidth: 140 }}>{textFilter("sessionDate", "date")}</TableCell>
+              <TableCell sx={{ minWidth: 130 }}>{textFilter("presenterName")}</TableCell>
+              <TableCell sx={{ minWidth: 130 }}>{textFilter("mentorName")}</TableCell>
+              <TableCell sx={{ minWidth: 120 }}>{selectFilter("activityType", activityTypes)}</TableCell>
+              <TableCell sx={{ minWidth: 110 }}>{selectFilter("attendance", attendanceOptions)}</TableCell>
+              {ratingFields.map(({ key }) => (
+                <TableCell key={key} sx={{ minWidth: 80 }}>
+                  {selectFilter(key, ratingOptions)}
+                </TableCell>
+              ))}
+              <TableCell sx={{ minWidth: 80 }}>{textFilter("totalScore", "number")}</TableCell>
+              <TableCell sx={{ minWidth: 150 }}>
+                {selectFilter("overallFeedback", overallFeedbackOptions)}
+              </TableCell>
+              {/* Area of Improvement: no filter */}
+              <TableCell />
+              <TableCell align="center">
+                <Button
+                  size="small"
+                  onClick={() => setFilters(EMPTY_FILTERS)}
+                  disabled={!hasFilters}
+                  sx={{ color: "#6846C6", textTransform: "none" }}
+                >
+                  Clear
+                </Button>
+              </TableCell>
+            </TableRow>
           </TableHead>
           <TableBody>
-            {records.length === 0 ? (
+            {filteredRecords.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={9 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
-                  No PRISM entries yet
+                  {records.length === 0 ? "No PRISM entries yet" : "No entries match the filters"}
                 </TableCell>
               </TableRow>
             ) : (
-              records.map((r) => (
+              filteredRecords.map((r) => (
                 <TableRow key={r._id} hover>
                   <TableCell>{formatSessionDate(r.sessionDate)}</TableCell>
                   <TableCell>{r.presenterName}</TableCell>
