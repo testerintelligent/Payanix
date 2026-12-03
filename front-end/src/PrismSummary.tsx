@@ -204,9 +204,20 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
         sx={{
           borderRadius: 3,
           border: "1px solid #E7E3F1",
-          maxHeight: "calc(100vh - 260px)",
+          // Fill the window down to the bottom edge (title + margins above).
+          maxHeight: "calc(100vh - 110px)",
           overflowY: "auto",
           scrollbarWidth: "thin",
+          // Compact layout, scoped to this table only. The global table CSS
+          // uses 48px rows, 0.8rem/0.82rem text and 10px side padding; here
+          // rows are 20% shorter, and text and side padding are 30% smaller,
+          // which also makes the scoring columns about 30% narrower.
+          "--table-header-padding": "4px 7px",
+          "&& .MuiTableRow-root": { height: 38 },
+          "&& .MuiTableCell-head": { fontSize: "0.56rem" },
+          "&& .MuiTableCell-body": { fontSize: "0.574rem", py: "4px", px: "7px" },
+          "&& .MuiIconButton-root": { p: "2px" },
+          "&& .MuiIconButton-root .MuiSvgIcon-root": { fontSize: "0.875rem" },
         }}
       >
         <Table size="small">
@@ -248,10 +259,11 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
                   top: labelRowHeight,
                   zIndex: 2,
                   backgroundColor: "#FBFAFE",
-                  py: 0.75,
                 },
-                "& .MuiInputBase-root": { height: 32, fontSize: "12px" },
-                "& .MuiSelect-select": { padding: "6px 8px" },
+                "& .MuiInputBase-root": { height: 24, fontSize: "8.5px" },
+                "& .MuiInputBase-input": { padding: "4px 6px" },
+                "& .MuiSelect-select": { padding: "4px 6px" },
+                "& .MuiButton-root": { fontSize: "0.56rem", minWidth: 0, py: 0 },
               }}
             >
               <TableCell sx={{ minWidth: 140 }}>{textFilter("sessionDate", "date")}</TableCell>
@@ -260,11 +272,11 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
               <TableCell sx={{ minWidth: 120 }}>{selectFilter("activityType", activityTypes)}</TableCell>
               <TableCell sx={{ minWidth: 110 }}>{selectFilter("attendance", attendanceOptions)}</TableCell>
               {ratingFields.map(({ key }) => (
-                <TableCell key={key} sx={{ minWidth: 80 }}>
+                <TableCell key={key} sx={{ minWidth: 56 }}>
                   {selectFilter(key, ratingOptions)}
                 </TableCell>
               ))}
-              <TableCell sx={{ minWidth: 80 }}>{textFilter("totalScore", "number")}</TableCell>
+              <TableCell sx={{ minWidth: 56 }}>{textFilter("totalScore", "number")}</TableCell>
               <TableCell sx={{ minWidth: 150 }}>
                 {selectFilter("overallFeedback", overallFeedbackOptions)}
               </TableCell>
