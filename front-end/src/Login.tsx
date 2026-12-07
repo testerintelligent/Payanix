@@ -47,15 +47,17 @@ export const displayNameFromLoginId = (loginId: string): string => {
 };
 
 interface LoginProps {
-  onLogin: (role: UserRole, tileAccess: TileKey[], loginId: string) => void;
+  onLogin: (role: UserRole, tileAccess: TileKey[], loginId: string, sessionToken: string) => void;
+  // Shown on the sign-in form when opened, e.g. after an admin ended the session.
+  initialMessage?: string;
 }
 
-function Login({ onLogin }: LoginProps) {
+function Login({ onLogin, initialMessage = "" }: LoginProps) {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialMessage);
   // Success message shown on the sign-in form (e.g. right after sign-up).
   const [notice, setNotice] = useState("");
   const [mounted, setMounted] = useState(false);
@@ -150,7 +152,8 @@ function Login({ onLogin }: LoginProps) {
       onLogin(
         role,
         role === "Admin" ? TILE_KEYS : toTileAccess(res.data?.tileAccess),
-        loginId.trim()
+        loginId.trim(),
+        String(res.data?.sessionToken || "")
       );
     } catch (err) {
       setLoading(false);

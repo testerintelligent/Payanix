@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { Alert, Box, Button, MenuItem, Paper, TextField, Typography } from "@mui/material";
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  MenuItem,
+  Paper,
+  TextField,
+  Typography,
+} from "@mui/material";
 import {
   PRISM_API_URL,
   PrismRecord,
@@ -63,6 +72,28 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  const [nameOptions, setNameOptions] = useState<{ presenterNames: string[]; mentorNames: string[] }>({
+    presenterNames: [],
+    mentorNames: [],
+  });
+
+  // Loads previously saved presenter/mentor names for autocomplete. Failures are
+  // ignored: the fields still accept free text.
+  const loadNameOptions = () =>
+    axios
+      .get(`${PRISM_API_URL}/names`)
+      .then((res) =>
+        setNameOptions({
+          presenterNames: res.data?.presenterNames ?? [],
+          mentorNames: res.data?.mentorNames ?? [],
+        })
+      )
+      .catch(() => {});
+
+  useEffect(() => {
+    loadNameOptions();
+  }, []);
+
   useEffect(() => {
     setForm(editingRecord ? toFormValues(editingRecord) : emptyForm());
     setMessage(null);
@@ -71,6 +102,22 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
   const handleChange =
     (field: keyof PrismRecord) => (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  // Free-text field that suggests names from the database as the user types.
+  const nameField = (field: "presenterName" | "mentorName", label: string, options: string[]) => (
+    <Autocomplete
+      freeSolo
+      autoHighlight
+      options={options}
+      inputValue={form[field]}
+      onInputChange={(_, value) => setForm((f) => ({ ...f, [field]: value }))}
+      filterOptions={(opts, { inputValue }) => {
+        const q = inputValue.trim().toLowerCase();
+        return q ? opts.filter((o) => o.toLowerCase().includes(q)) : [];
+      }}
+      renderInput={(params) => <TextField {...params} label={label} size="small" required />}
+    />
+  );
 
   const isValid =
     form.sessionDate &&
@@ -107,6 +154,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
       await axios.post(PRISM_API_URL, payload);
       setMessage({ type: "success", text: "PRISM entry saved." });
       setForm(emptyForm());
+      loadNameOptions();
     } catch (err: any) {
       setMessage({
         type: "error",
@@ -157,20 +205,8 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
             value={form.projectName}
             onChange={handleChange("projectName")}
           />
-          <TextField
-            label="Presenter Name"
-            size="small"
-            required
-            value={form.presenterName}
-            onChange={handleChange("presenterName")}
-          />
-          <TextField
-            label="Mentor Name"
-            size="small"
-            required
-            value={form.mentorName}
-            onChange={handleChange("mentorName")}
-          />
+          {nameField("presenterName", "Presenter Name", nameOptions.presenterNames)}
+          {nameField("mentorName", "Mentor Name", nameOptions.mentorNames)}
           <TextField
             select
             label="Activity Type"

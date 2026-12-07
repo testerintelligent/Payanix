@@ -9,6 +9,31 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Every /api endpoint needs a live session token ("Authorization: Bearer <token>"
+// from /api/login), except these. See the "Login sessions" section below.
+const PUBLIC_API_ROUTES = new Set([
+  'POST /api/login',
+  'POST /api/register',
+  'POST /api/logout',
+  'POST /api/session/heartbeat', // answers 401 itself when the session is gone
+]);
+app.use('/api', async (req, res, next) => {
+  if (req.method === 'OPTIONS') return next();
+  if (PUBLIC_API_ROUTES.has(`${req.method} ${(req.baseUrl + req.path).replace(/\/+$/, '')}`)) {
+    return next();
+  }
+  try {
+    const session = await findRequestSession(req);
+    if (!session) {
+      return res.status(401).json({ error: 'Your session has ended. Please log in again.' });
+    }
+    req.userSession = session;
+    next();
+  } catch (err) {
+    res.status(500).json({ error: 'Could not check your session.' });
+  }
+});
+
 
 const path = require('path');
 const environment = process.env.NODE_ENV || 'development';
@@ -124,19 +149,22 @@ app.post('/api/login', async (req, res) => {
   if (!loginId || !password) {
     return res.status(400).json({ error: 'Login ID and password are required.' });
   }
-  if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
-    return res.json({
-      success: true,
-      message: 'Login successful.',
-      role: 'Admin',
-      tileAccess: [...TILE_KEYS],
-    });
-  }
   try {
+    if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
+      const sessionToken = await createSession({ email: String(loginId), role: 'Admin', isDemo: true });
+      return res.json({
+        success: true,
+        message: 'Login successful.',
+        role: 'Admin',
+        tileAccess: [...TILE_KEYS],
+        sessionToken,
+      });
+    }
     const user = await RegisteredUser.findOne({ email: String(loginId).trim().toLowerCase() });
     if (user && (await verifyPassword(String(password), user.passwordHash))) {
       const { role, tileAccess } = serializeUser(user);
-      return res.json({ success: true, message: 'Login successful.', role, tileAccess });
+      const sessionToken = await createSession({ email: user.email, role });
+      return res.json({ success: true, message: 'Login successful.', role, tileAccess, sessionToken });
     }
     res.status(401).json({ error: 'Invalid login ID or password.' });
   } catch (err) {
@@ -207,8 +235,116 @@ const verifyPassword = (password, stored) =>
     });
   });
 
+// Login sessions (stored in the "userSession" collection). Each login gets a random
+// token; only its SHA-256 hash is stored. The app sends the token as
+// "Authorization: Bearer <token>" and checks in every 30 seconds, which keeps
+// lastSeenAt fresh. Deleting a session (Live Users page) makes the next check-in
+// fail, and the app then logs that user out.
+const LIVE_WINDOW_MS = 2 * 60 * 1000; // seen within 2 minutes = logged in now
+const SESSION_IDLE_EXPIRY_S = 12 * 60 * 60; // idle sessions are removed after 12 hours
+const userSessionSchema = new mongoose.Schema({
+  tokenHash: { type: String, required: true, unique: true },
+  email: { type: String, required: true },
+  role: { type: String, enum: USER_ROLES, required: true },
+  // True for the DEMO_LOGIN_ID account, which has no registeredUser record.
+  isDemo: { type: Boolean, default: false },
+  loginAt: { type: Date, default: Date.now },
+  lastSeenAt: { type: Date, default: Date.now, index: { expires: SESSION_IDLE_EXPIRY_S } },
+});
+const UserSession = mongoose.model('UserSession', userSessionSchema, 'userSession');
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+const createSession = async ({ email, role, isDemo = false }) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  await UserSession.create({ tokenHash: hashToken(token), email, role, isDemo });
+  return token;
+};
+
+// The session of the request's bearer token, or null.
+const findRequestSession = async (req) => {
+  const match = /^Bearer\s+([a-f0-9]{64})$/i.exec(req.get('Authorization') || '');
+  return match ? UserSession.findOne({ tokenHash: hashToken(match[1]) }) : null;
+};
+
+// Allows the request only for a live session whose user is an Admin right now
+// (the role is re-read, so a demoted admin loses access straight away).
+const requireAdminSession = async (req, res, next) => {
+  try {
+    const session = req.userSession || (await findRequestSession(req));
+    if (!session) return res.status(401).json({ error: 'Your session has ended. Please log in again.' });
+    let isAdmin = session.isDemo;
+    if (!isAdmin) {
+      const user = await RegisteredUser.findOne({ email: session.email }, { role: 1 });
+      isAdmin = user?.role === 'Admin';
+    }
+    if (!isAdmin) return res.status(403).json({ error: 'Only an Admin can do this.' });
+    req.userSession = session;
+    next();
+  } catch (err) {
+    res.status(500).json({ error: 'Could not check your session.' });
+  }
+};
+
+// Check-in from an open app. 401 tells the app to log out (session ended or expired).
+app.post('/api/session/heartbeat', async (req, res) => {
+  try {
+    const session = await findRequestSession(req);
+    if (!session) return res.status(401).json({ error: 'Your session has ended.' });
+    session.lastSeenAt = new Date();
+    await session.save();
+    res.status(204).end();
+  } catch (err) {
+    res.status(500).json({ error: 'Could not check the session.' });
+  }
+});
+
+app.post('/api/logout', async (req, res) => {
+  const match = /^Bearer\s+([a-f0-9]{64})$/i.exec(req.get('Authorization') || '');
+  if (match) await UserSession.deleteOne({ tokenHash: hashToken(match[1]) }).catch(() => {});
+  res.status(204).end();
+});
+
+// Live Users (Admin only): sessions whose app checked in recently.
+app.get('/api/live-sessions', requireAdminSession, async (req, res) => {
+  try {
+    const sessions = await UserSession.find({
+      lastSeenAt: { $gte: new Date(Date.now() - LIVE_WINDOW_MS) },
+    }).sort({ lastSeenAt: -1 });
+    res.json(
+      sessions.map((s) => ({
+        _id: s._id,
+        email: s.email,
+        role: s.role,
+        loginAt: s.loginAt,
+        lastSeenAt: s.lastSeenAt,
+        isCurrent: s._id.equals(req.userSession._id),
+      }))
+    );
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load live users.' });
+  }
+});
+
+// Live Users (Admin only): end another user's session, logging them out.
+app.delete('/api/live-sessions/:id', requireAdminSession, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid session id.' });
+  }
+  if (req.userSession._id.equals(req.params.id)) {
+    return res.status(400).json({ error: 'Use Logout to end your own session.' });
+  }
+  try {
+    const session = await UserSession.findByIdAndDelete(req.params.id);
+    if (!session) return res.status(404).json({ error: 'Session not found or already ended.' });
+    res.json({ success: true, _id: session._id, email: session.email });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to end the session.' });
+  }
+});
+
 // User Access: list of registered users and their roles (password hashes are never returned).
-app.get('/api/registered-users', async (req, res) => {
+app.get('/api/registered-users', requireAdminSession, async (req, res) => {
   try {
     const users = await RegisteredUser.find({}, USER_PUBLIC_FIELDS).sort({ createdAt: -1 });
     res.json(users.map(serializeUser));
@@ -218,7 +354,7 @@ app.get('/api/registered-users', async (req, res) => {
 });
 
 // User Access: change a registered user's role.
-app.patch('/api/registered-users/:id/role', async (req, res) => {
+app.patch('/api/registered-users/:id/role', requireAdminSession, async (req, res) => {
   const { role } = req.body || {};
   if (!USER_ROLES.includes(role)) {
     return res.status(400).json({ error: `Role must be one of: ${USER_ROLES.join(', ')}.` });
@@ -242,7 +378,7 @@ app.patch('/api/registered-users/:id/role', async (req, res) => {
 });
 
 // User Access: set which home-page tiles a registered user may open.
-app.patch('/api/registered-users/:id/tile-access', async (req, res) => {
+app.patch('/api/registered-users/:id/tile-access', requireAdminSession, async (req, res) => {
   const { tileAccess } = req.body || {};
   if (!Array.isArray(tileAccess) || tileAccess.some((t) => !TILE_KEYS.includes(t))) {
     return res
@@ -268,7 +404,7 @@ app.patch('/api/registered-users/:id/tile-access', async (req, res) => {
 });
 
 // User Access: delete a registered user.
-app.delete('/api/registered-users/:id', async (req, res) => {
+app.delete('/api/registered-users/:id', requireAdminSession, async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid user id.' });
   }
@@ -514,6 +650,18 @@ const Prism = prismConnection.model('Prism', prismSchema, 'prism');
 app.get('/api/prism', async (req, res) => {
   const records = await Prism.find().sort({ sessionDate: -1, createdAt: -1 });
   res.json(records);
+});
+
+// Distinct presenter and mentor names already saved, for the form's autocomplete.
+// Declared before /api/prism/:id so "names" is not treated as an id.
+app.get('/api/prism/names', async (req, res) => {
+  const sortNames = (names) =>
+    names.filter((n) => typeof n === 'string' && n.trim()).sort((a, b) => a.localeCompare(b));
+  const [presenterNames, mentorNames] = await Promise.all([
+    Prism.distinct('presenterName'),
+    Prism.distinct('mentorName'),
+  ]);
+  res.json({ presenterNames: sortNames(presenterNames), mentorNames: sortNames(mentorNames) });
 });
 
 // Picks the allowed PRISM fields from a request body and checks the ratings.

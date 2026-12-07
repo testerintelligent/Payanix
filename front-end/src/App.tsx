@@ -57,6 +57,17 @@ import PrismDashboard from "./PrismDashboard";
 import PrismPerformance from "./PrismPerformance";
 import LeaderboardIcon from "@mui/icons-material/Leaderboard";
 import UserAccess from "./UserAccess";
+import LiveUsers from "./LiveUsers";
+import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
+import {
+  HEARTBEAT_INTERVAL_MS,
+  authHeaders,
+  clearSessionToken,
+  endOwnSession,
+  sendHeartbeat,
+  setSessionEndedHandler,
+  setSessionToken,
+} from "./session";
 import { PrismRecord } from "./prismShared";
 import { useElementHeight } from "./useElementHeight";
 import "./App.css";
@@ -145,6 +156,9 @@ function App() {
   const [showPrismDashboard, setShowPrismDashboard] = useState(false);
   const [showPrismPerformance, setShowPrismPerformance] = useState(false);
   const [showUserAccess, setShowUserAccess] = useState(false);
+  const [showLiveUsers, setShowLiveUsers] = useState(false);
+  // Message for the login screen, e.g. after an admin ended this session.
+  const [loginMessage, setLoginMessage] = useState("");
   // PRISM record being edited in the PRISM form (null = creating a new entry).
   const [editingPrism, setEditingPrism] = useState<PrismRecord | null>(null);
 
@@ -174,7 +188,7 @@ function App() {
       const draft = draftCandidateRef.current;
       if (draft?._id && isEphemeralDraftRef.current) {
         const url = `${process.env.REACT_APP_API_BASE_URL}/api/candidates/${draft._id}`;
-        fetch(url, { method: "DELETE", keepalive: true }).catch(() => {});
+        fetch(url, { method: "DELETE", keepalive: true, headers: authHeaders() }).catch(() => {});
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -431,6 +445,7 @@ function App() {
     setShowPrismDashboard(false);
     setShowPrismPerformance(false);
     setShowUserAccess(false);
+    setShowLiveUsers(false);
   };
 
   const handleGoHome = () => {
@@ -439,7 +454,14 @@ function App() {
     setShowHome(true);
   };
 
-  const handleLogout = () => {
+  // Clears the local login state. Pass a message when the server already ended
+  // the session (it is then shown on the login screen); otherwise the session is
+  // ended on the server too.
+  const handleLogout = (endedMessage?: unknown) => {
+    const message = typeof endedMessage === "string" ? endedMessage : "";
+    if (!message) endOwnSession();
+    clearSessionToken();
+    setLoginMessage(message);
     sessionStorage.removeItem("isAuthenticated");
     sessionStorage.removeItem("userRole");
     sessionStorage.removeItem("tileAccess");
@@ -449,6 +471,33 @@ function App() {
     setTileAccess([]);
     setIsAuthenticated(false);
   };
+
+  // While logged in, check in with the server now, every 30 seconds and whenever
+  // the tab regains focus. If the session no longer exists (ended from Live
+  // Users, or expired), log out.
+  const handleLogoutRef = useRef(handleLogout);
+  handleLogoutRef.current = handleLogout;
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const endSession = () => {
+      if (!cancelled) handleLogoutRef.current("Your session has ended. Please log in again.");
+    };
+    // Any API call answered with 401 also logs out immediately.
+    setSessionEndedHandler(endSession);
+    const check = async () => {
+      if (!(await sendHeartbeat())) endSession();
+    };
+    check();
+    const id = window.setInterval(check, HEARTBEAT_INTERVAL_MS);
+    window.addEventListener("focus", check);
+    return () => {
+      cancelled = true;
+      setSessionEndedHandler(null);
+      window.clearInterval(id);
+      window.removeEventListener("focus", check);
+    };
+  }, [isAuthenticated]);
 
   const navItems = [
     {
@@ -607,12 +656,26 @@ function App() {
         setShowUserAccess(true);
       },
     },
+    {
+      key: "liveUsers",
+      adminOnly: true,
+      label: "Live Users",
+      icon: <PeopleAltIcon />,
+      active: showLiveUsers,
+      section: "userAccess" as const,
+      onClick: () => {
+        resetViews();
+        setSection("userAccess");
+        setShowLiveUsers(true);
+      },
+    },
   ];
 
   const visibleNavItems = navItems.filter((item) => {
     if (item.section !== section) return false;
     if (isAdmin) return true;
-    if (item.key === "userAccess") return false;
+    // The User Access tile (User Access, Live Users) is for Admins only.
+    if (item.section === "userAccess") return false;
     if (isManager) return canAccess(item.section as TileKey);
     return !item.adminOnly && canAccess(item.section as TileKey);
   });
@@ -620,7 +683,10 @@ function App() {
   if (!isAuthenticated) {
     return (
       <Login
-        onLogin={(role, tiles, loginId) => {
+        initialMessage={loginMessage}
+        onLogin={(role, tiles, loginId, sessionToken) => {
+          setSessionToken(sessionToken);
+          setLoginMessage("");
           const name = displayNameFromLoginId(loginId);
           sessionStorage.setItem("userName", name);
           setUserName(name);
@@ -1035,6 +1101,7 @@ function App() {
           {canViewSummaries && canAccess("prism") && showPrismDashboard && <PrismDashboard />}
           {canViewSummaries && canAccess("prism") && showPrismPerformance && <PrismPerformance />}
           {isAdmin && showUserAccess && <UserAccess />}
+          {isAdmin && showLiveUsers && <LiveUsers />}
           {canAccess("onboarding") && showOnboarding && (
             <Typography
               variant="h6"

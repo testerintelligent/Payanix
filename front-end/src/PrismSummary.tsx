@@ -41,6 +41,7 @@ import { useElementHeight } from "./useElementHeight";
 
 type FilterKey =
   | "sessionDate"
+  | "projectName"
   | "presenterName"
   | "mentorName"
   | "activityType"
@@ -51,6 +52,7 @@ type FilterKey =
 
 const EMPTY_FILTERS: Record<FilterKey, string> = {
   sessionDate: "",
+  projectName: "",
   presenterName: "",
   mentorName: "",
   activityType: "",
@@ -75,6 +77,7 @@ const sessionDay = (value: string) => {
 
 const matchesFilters = (r: PrismRecord, f: Record<FilterKey, string>) =>
   (!f.sessionDate || sessionDay(r.sessionDate) === f.sessionDate) &&
+  (!f.projectName || contains(r.projectName, f.projectName)) &&
   (!f.presenterName || contains(r.presenterName, f.presenterName)) &&
   (!f.mentorName || contains(r.mentorName, f.mentorName)) &&
   (!f.activityType || r.activityType === f.activityType) &&
@@ -251,10 +254,11 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
           // uses 48px rows, 0.8rem/0.82rem text and 10px side padding; here
           // rows are 20% shorter, and text and side padding are 30% smaller,
           // which also makes the scoring columns about 30% narrower.
+          // Text is then bumped up by 2pt for readability.
           "--table-header-padding": "4px 7px",
           "&& .MuiTableRow-root": { height: 38 },
-          "&& .MuiTableCell-head": { fontSize: "0.56rem" },
-          "&& .MuiTableCell-body": { fontSize: "0.574rem", py: "4px", px: "7px" },
+          "&& .MuiTableCell-head": { fontSize: "calc(0.56rem + 2pt)" },
+          "&& .MuiTableCell-body": { fontSize: "calc(0.574rem + 2pt)", py: "4px", px: "7px" },
           "&& .MuiIconButton-root": { p: "2px" },
           "&& .MuiIconButton-root .MuiSvgIcon-root": { fontSize: "0.875rem" },
         }}
@@ -273,6 +277,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
               }}
             >
               <TableCell sx={{ fontWeight: 700 }}>Session Date</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Project Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Presenter Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Mentor Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Activity Type</TableCell>
@@ -299,13 +304,14 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
                   zIndex: 2,
                   backgroundColor: "#FBFAFE",
                 },
-                "& .MuiInputBase-root": { height: 24, fontSize: "8.5px" },
+                "& .MuiInputBase-root": { height: 24, fontSize: "calc(8.5px + 2pt)" },
                 "& .MuiInputBase-input": { padding: "4px 6px" },
                 "& .MuiSelect-select": { padding: "4px 6px" },
-                "& .MuiButton-root": { fontSize: "0.56rem", minWidth: 0, py: 0 },
+                "& .MuiButton-root": { fontSize: "calc(0.56rem + 2pt)", minWidth: 0, py: 0 },
               }}
             >
               <TableCell sx={{ minWidth: 140 }}>{textFilter("sessionDate", "date")}</TableCell>
+              <TableCell sx={{ minWidth: 130 }}>{textFilter("projectName")}</TableCell>
               <TableCell sx={{ minWidth: 130 }}>{textFilter("presenterName")}</TableCell>
               <TableCell sx={{ minWidth: 130 }}>{textFilter("mentorName")}</TableCell>
               <TableCell sx={{ minWidth: 120 }}>{selectFilter("activityType", activityTypes)}</TableCell>
@@ -336,7 +342,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
           <TableBody>
             {filteredRecords.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
+                <TableCell colSpan={10 + ratingFields.length} align="center" sx={{ color: "#6B7280" }}>
                   {records.length === 0 ? "No PRISM entries yet" : "No entries match the filters"}
                 </TableCell>
               </TableRow>
@@ -344,6 +350,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
               filteredRecords.map((r) => (
                 <TableRow key={r._id} hover>
                   <TableCell>{formatSessionDate(r.sessionDate)}</TableCell>
+                  <TableCell>{r.projectName || "-"}</TableCell>
                   <TableCell>{r.presenterName}</TableCell>
                   <TableCell>{r.mentorName}</TableCell>
                   <TableCell>{r.activityType}</TableCell>
