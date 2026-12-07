@@ -21,6 +21,7 @@ const today = () => {
 
 const emptyForm = (): PrismRecord => ({
   sessionDate: today(),
+  projectName: "",
   presenterName: "",
   mentorName: "",
   activityType: "",
@@ -39,6 +40,7 @@ const toFormValues = (r: PrismRecord): PrismRecord => ({
   ...emptyForm(),
   ...r,
   sessionDate: r.sessionDate ? r.sessionDate.slice(0, 10) : today(),
+  projectName: r.projectName ?? "",
   overallFeedback: r.overallFeedback ?? "",
   areaOfImprovement: r.areaOfImprovement ?? "",
   ...Object.fromEntries(
@@ -72,6 +74,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
 
   const isValid =
     form.sessionDate &&
+    form.projectName.trim() &&
     form.presenterName.trim() &&
     form.mentorName.trim() &&
     form.activityType &&
@@ -86,6 +89,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
     setMessage(null);
     const payload = {
       sessionDate: form.sessionDate,
+      projectName: form.projectName.trim(),
       presenterName: form.presenterName.trim(),
       mentorName: form.mentorName.trim(),
       activityType: form.activityType,
@@ -133,7 +137,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(5, 1fr)" },
+            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(6, 1fr)" },
             gap: 2,
           }}
         >
@@ -145,6 +149,13 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
             value={form.sessionDate}
             onChange={handleChange("sessionDate")}
             InputLabelProps={{ shrink: true }}
+          />
+          <TextField
+            label="Project Name"
+            size="small"
+            required
+            value={form.projectName}
+            onChange={handleChange("projectName")}
           />
           <TextField
             label="Presenter Name"

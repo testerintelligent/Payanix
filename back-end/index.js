@@ -495,6 +495,7 @@ prismConnection.once('open', () => console.log('Connected to MongoDB - prism'));
 // PRISM session schema (stored in the "prism" collection of the PRISM database)
 const prismSchema = new mongoose.Schema({
   sessionDate: { type: Date, required: true },
+  projectName: { type: String, required: true, trim: true },
   presenterName: { type: String, required: true, trim: true },
   mentorName: { type: String, required: true, trim: true },
   activityType: { type: String, enum: ['Practice', 'Assessment', 'Mentoring'], required: true },
@@ -522,7 +523,7 @@ const parsePrismBody = (body) => {
     return { error: 'Request body is required.' };
   }
   const {
-    sessionDate, presenterName, mentorName, activityType, attendance,
+    sessionDate, projectName, presenterName, mentorName, activityType, attendance,
     confidence, clarity, sentenceFormation, grammar, pronunciation, overallFeedback, areaOfImprovement,
   } = body;
   const ratings = { confidence, clarity, sentenceFormation, grammar, pronunciation };
@@ -532,7 +533,7 @@ const parsePrismBody = (body) => {
     }
   }
   return {
-    data: { sessionDate, presenterName, mentorName, activityType, attendance, ...ratings, overallFeedback, areaOfImprovement },
+    data: { sessionDate, projectName, presenterName, mentorName, activityType, attendance, ...ratings, overallFeedback, areaOfImprovement },
   };
 };
 

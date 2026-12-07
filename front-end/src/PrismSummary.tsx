@@ -24,6 +24,8 @@ import {
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import VisibilityIcon from "@mui/icons-material/Visibility";
+import DownloadIcon from "@mui/icons-material/Download";
+import { exportToExcel } from "./exportToExcel";
 import {
   PRISM_API_URL,
   PrismRecord,
@@ -174,6 +176,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
   const detailRows: [string, React.ReactNode][] = viewing
     ? [
         ["Session Date", formatSessionDate(viewing.sessionDate)],
+        ["Project Name", viewing.projectName || "-"],
         ["Presenter Name", viewing.presenterName],
         ["Mentor Name", viewing.mentorName],
         ["Activity Type", viewing.activityType],
@@ -187,11 +190,47 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
       ]
     : [];
 
+  // Exports every PRISM record (ignoring the table filters) with readable column names.
+  const handleExport = () =>
+    exportToExcel(
+      records.map((r) => ({
+        "Session Date": formatSessionDate(r.sessionDate),
+        "Project Name": r.projectName || "",
+        "Presenter Name": r.presenterName,
+        "Mentor Name": r.mentorName,
+        "Activity Type": r.activityType,
+        Attendance: r.attendance,
+        ...Object.fromEntries(ratingFields.map(({ key, label }) => [label, r[key] ?? ""])),
+        TotalScore: totalScore(r) ?? "",
+        "Overall Feedback": r.overallFeedback || "",
+        "Area of Improvement": r.areaOfImprovement || "",
+      })),
+      "prism_summary.xlsx",
+      "PRISM"
+    );
+
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700, mb: 2 }}>
-        PRISM Summary
-      </Typography>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+        <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700 }}>
+          PRISM Summary
+        </Typography>
+        <Button
+          variant="contained"
+          size="small"
+          disableElevation
+          startIcon={<DownloadIcon />}
+          onClick={handleExport}
+          disabled={records.length === 0}
+          sx={{
+            backgroundColor: "#F0EBFB",
+            color: "#4E2FA8",
+            "&:hover": { backgroundColor: "#E3D7F8" },
+          }}
+        >
+          Export to Excel
+        </Button>
+      </Box>
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

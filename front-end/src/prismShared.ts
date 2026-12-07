@@ -20,6 +20,7 @@ export type RatingKey = (typeof ratingFields)[number]["key"];
 export interface PrismRecord {
   _id?: string;
   sessionDate: string;
+  projectName: string;
   presenterName: string;
   mentorName: string;
   activityType: string;
