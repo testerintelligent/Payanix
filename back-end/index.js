@@ -178,7 +178,7 @@ const crypto = require('crypto');
 // pages (read-only); "User" can only access the form entry pages of their granted tiles.
 const USER_ROLES = ['Admin', 'Manager', 'User'];
 // Home-page tiles that can be granted per user from the User Access page.
-const TILE_KEYS = ['hiring', 'training', 'onboarding', 'prism'];
+const TILE_KEYS = ['hiring', 'training', 'onboarding', 'prism', 'agal'];
 const LEGACY_USER_TILES = ['hiring', 'training', 'prism'];
 // Tiles a newly signed-up user gets by default.
 const NEW_USER_TILES = ['prism'];
@@ -802,7 +802,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *           description: Home-page tiles this user may open (all tiles for Admin)
  *           items:
  *             type: string
- *             enum: [hiring, training, onboarding, prism]
+ *             enum: [hiring, training, onboarding, prism, agal]
  */
 
 /**
@@ -900,7 +900,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *                 type: array
  *                 items:
  *                   type: string
- *                   enum: [hiring, training, onboarding, prism]
+ *                   enum: [hiring, training, onboarding, prism, agal]
  *     responses:
  *       200:
  *         description: Tile access updated; returns the user (without password hash)

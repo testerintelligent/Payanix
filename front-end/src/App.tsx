@@ -38,6 +38,7 @@ import DownloadIcon from "@mui/icons-material/Download";
 import LogoutIcon from "@mui/icons-material/Logout";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
+import EmojiObjectsIcon from "@mui/icons-material/EmojiObjects";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import { exportToExcel } from "./exportToExcel";
 import Login, {
@@ -139,7 +140,7 @@ function App() {
     projectName: projectNameOptions[0],
   });
   const [editId, setEditId] = useState<string | null>(null);
-  const [section, setSection] = useState<"home" | "training" | "hiring" | "onboarding" | "prism" | "userAccess">(
+  const [section, setSection] = useState<"home" | "training" | "hiring" | "onboarding" | "prism" | "agal" | "userAccess">(
     "home"
   );
   const [showHome, setShowHome] = useState(true);
@@ -151,6 +152,7 @@ function App() {
   const [showCandidateSummary, setShowCandidateSummary] = useState(false);
   const [showSelectedCandidates, setShowSelectedCandidates] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showAgal, setShowAgal] = useState(false);
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
   const [showPrismDashboard, setShowPrismDashboard] = useState(false);
@@ -440,6 +442,7 @@ function App() {
     setShowCandidateSummary(false);
     setShowSelectedCandidates(false);
     setShowOnboarding(false);
+    setShowAgal(false);
     setShowPrism(false);
     setShowPrismSummary(false);
     setShowPrismDashboard(false);
@@ -1019,6 +1022,61 @@ function App() {
                     </Typography>
                   </Box>
                   )}
+                  {canAccess("agal") && (
+                  <Box
+                    onClick={() => {
+                      resetViews();
+                      setSection("agal");
+                      setShowAgal(true);
+                    }}
+                    sx={{
+                      cursor: "pointer",
+                      background: "#ffffff",
+                      borderRadius: 4,
+                      border: "1px solid #E7E3F1",
+                      boxShadow: "0 4px 24px rgba(0, 106, 113, 0.08)",
+                      p: 3.5,
+                      textAlign: "center",
+                      animation:
+                        "zoomInCard 1s ease-out 0.6s backwards",
+                      transition:
+                        "transform 0.15s ease, box-shadow 0.15s ease",
+                      "&:hover": {
+                        transform: "translateY(-4px) scale(1.05)",
+                        boxShadow: "0 8px 28px rgba(104, 70, 198, 0.18)",
+                      },
+                    }}
+                  >
+                    <Avatar
+                      sx={{
+                        bgcolor: "#F0EBFB",
+                        color: "#6846C6",
+                        width: 64,
+                        height: 64,
+                        mx: "auto",
+                        mb: 2,
+                      }}
+                    >
+                      <EmojiObjectsIcon sx={{ fontSize: 31 }} />
+                    </Avatar>
+                    <Typography
+                      variant="h6"
+                      sx={{
+                        fontWeight: 700,
+                        color: "#1B1339",
+                        fontSize: "1.5rem",
+                      }}
+                    >
+                      Agal
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
+                    >
+                      Open the Agal workspace
+                    </Typography>
+                  </Box>
+                  )}
                   {isAdmin && (
                   <Box
                     onClick={() => {
@@ -1035,7 +1093,7 @@ function App() {
                       p: 3.5,
                       textAlign: "center",
                       animation:
-                        "zoomInCard 1s ease-out 0.6s backwards",
+                        "zoomInCard 1s ease-out 0.75s backwards",
                       transition:
                         "transform 0.15s ease, box-shadow 0.15s ease",
                       "&:hover": {
@@ -1108,6 +1166,14 @@ function App() {
               sx={{ color: "#6846C6", fontWeight: 700, mt: 2 }}
             >
               Project On Boarding
+            </Typography>
+          )}
+          {canAccess("agal") && showAgal && (
+            <Typography
+              variant="h6"
+              sx={{ color: "#6846C6", fontWeight: 700, mt: 2 }}
+            >
+              Agal
             </Typography>
           )}
           {canViewSummaries && canAccess("training") && showTable && (

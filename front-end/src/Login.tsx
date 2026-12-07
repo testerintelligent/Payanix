@@ -26,12 +26,13 @@ export const isUserRole = (value: unknown): value is UserRole =>
   USER_ROLES.includes(value as UserRole);
 
 // Home-page tiles that an admin can grant per user on the User Access page.
-export type TileKey = "hiring" | "training" | "onboarding" | "prism";
+export type TileKey = "hiring" | "training" | "onboarding" | "prism" | "agal";
 export const TILES: { key: TileKey; label: string }[] = [
   { key: "hiring", label: "Hiring" },
   { key: "training", label: "Training" },
   { key: "onboarding", label: "Project On Boarding" },
   { key: "prism", label: "PRISM" },
+  { key: "agal", label: "Agal" },
 ];
 export const TILE_KEYS: TileKey[] = TILES.map((t) => t.key);
 
