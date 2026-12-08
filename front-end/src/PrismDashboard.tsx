@@ -109,7 +109,9 @@ const PrismDashboard: React.FC = () => {
           border: "1px solid #E7E3F1",
           boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
           background: "#ffffff",
-          flex: "1 1 auto",
+          // Takes 80% of the space left below the stat cards; the spacer
+          // after it takes the other 20%.
+          flex: "4 1 0",
           minHeight: 0,
           overflow: "hidden",
           display: "flex",
@@ -135,6 +137,7 @@ const PrismDashboard: React.FC = () => {
           />
         </Box>
       </Paper>
+      <Box sx={{ flex: "1 1 0" }} />
     </Box>
   );
 };
