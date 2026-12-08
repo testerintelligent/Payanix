@@ -56,6 +56,10 @@ import Prism from "./Prism";
 import PrismSummary from "./PrismSummary";
 import PrismDashboard from "./PrismDashboard";
 import PrismPerformance from "./PrismPerformance";
+import MockInterview from "./MockInterview";
+import MockInterviewSummary from "./MockInterviewSummary";
+import { MockInterviewRecord } from "./mockInterviewShared";
+import RecordVoiceOverIcon from "@mui/icons-material/RecordVoiceOver";
 import LeaderboardIcon from "@mui/icons-material/Leaderboard";
 import UserAccess from "./UserAccess";
 import LiveUsers from "./LiveUsers";
@@ -152,7 +156,11 @@ function App() {
   const [showCandidateSummary, setShowCandidateSummary] = useState(false);
   const [showSelectedCandidates, setShowSelectedCandidates] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [showAgal, setShowAgal] = useState(false);
+  // Agal tile: Mock Interview Feedback form and summary.
+  const [showMockInterview, setShowMockInterview] = useState(false);
+  const [showMockInterviewSummary, setShowMockInterviewSummary] = useState(false);
+  // Mock interview record being edited in the form (null = creating a new entry).
+  const [editingMockInterview, setEditingMockInterview] = useState<MockInterviewRecord | null>(null);
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
   const [showPrismDashboard, setShowPrismDashboard] = useState(false);
@@ -442,7 +450,8 @@ function App() {
     setShowCandidateSummary(false);
     setShowSelectedCandidates(false);
     setShowOnboarding(false);
-    setShowAgal(false);
+    setShowMockInterview(false);
+    setShowMockInterviewSummary(false);
     setShowPrism(false);
     setShowPrismSummary(false);
     setShowPrismDashboard(false);
@@ -644,6 +653,32 @@ function App() {
         resetViews();
         setSection("prism");
         setShowPrismPerformance(true);
+      },
+    },
+    {
+      key: "mockInterview",
+      label: "Mock Interview Feedback",
+      icon: <RecordVoiceOverIcon />,
+      active: showMockInterview,
+      section: "agal" as const,
+      onClick: () => {
+        resetViews();
+        setEditingMockInterview(null);
+        setSection("agal");
+        setShowMockInterview(true);
+      },
+    },
+    {
+      key: "mockInterviewSummary",
+      adminOnly: true,
+      label: "Mock Interview Summary",
+      icon: <SummarizeIcon />,
+      active: showMockInterviewSummary,
+      section: "agal" as const,
+      onClick: () => {
+        resetViews();
+        setSection("agal");
+        setShowMockInterviewSummary(true);
       },
     },
     {
@@ -1027,7 +1062,8 @@ function App() {
                     onClick={() => {
                       resetViews();
                       setSection("agal");
-                      setShowAgal(true);
+                      setEditingMockInterview(null);
+                      setShowMockInterview(true);
                     }}
                     sx={{
                       cursor: "pointer",
@@ -1168,13 +1204,25 @@ function App() {
               Project On Boarding
             </Typography>
           )}
-          {canAccess("agal") && showAgal && (
-            <Typography
-              variant="h6"
-              sx={{ color: "#6846C6", fontWeight: 700, mt: 2 }}
-            >
-              Agal
-            </Typography>
+          {canAccess("agal") && showMockInterview && (
+            <MockInterview
+              editingRecord={editingMockInterview}
+              onEditDone={() => {
+                setEditingMockInterview(null);
+                resetViews();
+                setShowMockInterviewSummary(true);
+              }}
+            />
+          )}
+          {canViewSummaries && canAccess("agal") && showMockInterviewSummary && (
+            <MockInterviewSummary
+              readOnly={isManager}
+              onEdit={(record) => {
+                setEditingMockInterview(record);
+                resetViews();
+                setShowMockInterview(true);
+              }}
+            />
           )}
           {canViewSummaries && canAccess("training") && showTable && (
             <>

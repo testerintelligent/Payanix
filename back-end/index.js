@@ -728,6 +728,127 @@ app.delete('/api/prism/:id', async (req, res) => {
   res.status(204).end();
 });
 
+// Agal: Mock Interview Feedback (stored in the "mockInterviewFeedback" collection
+// of the main database).
+const MOCK_INTERVIEW_STREAMS = [
+  'Functional', 'Guidewire', 'Test Automation', 'Performance Testing', 'Data Migration', 'ETL DEV', 'Agile',
+];
+const MOCK_INTERVIEW_SUB_STREAMS = [
+  'GW - PC', 'GW - BC', 'GW - CC', 'GW - Digital', 'GW - Integration', 'Selenium', 'Java', 'TestCafe',
+  'Playwright-TypeScript', 'Playwright-C#', 'API Testing',
+];
+const MOCK_INTERVIEW_RATINGS = ['Good', 'Needs Improvement'];
+const mockInterviewSchema = new mongoose.Schema({
+  interviewDate: { type: Date, required: true },
+  forProject: { type: String, required: true, trim: true },
+  interviewerName: { type: String, required: true, trim: true },
+  candidateName: { type: String, required: true, trim: true },
+  interviewStream: { type: String, enum: MOCK_INTERVIEW_STREAMS, required: true },
+  subStreams: { type: [{ type: String, enum: MOCK_INTERVIEW_SUB_STREAMS }], default: [] },
+  communicationSkills: { type: String, enum: MOCK_INTERVIEW_RATINGS, required: true },
+  confidenceLevel: { type: String, enum: MOCK_INTERVIEW_RATINGS, required: true },
+  overallStatus: { type: String, enum: MOCK_INTERVIEW_RATINGS, required: true },
+  detailedFeedback: { type: String, trim: true, maxlength: 4000, default: '' },
+}, { timestamps: true });
+const MockInterview = mongoose.model('MockInterview', mockInterviewSchema, 'mockInterviewFeedback');
+
+// Picks the allowed fields from a request body. Returns { data } or { error }.
+const parseMockInterviewBody = (body) => {
+  if (!body || Object.keys(body).length === 0) {
+    return { error: 'Request body is required.' };
+  }
+  const {
+    interviewDate, forProject, interviewerName, candidateName, interviewStream, subStreams,
+    communicationSkills, confidenceLevel, overallStatus, detailedFeedback,
+  } = body;
+  if (subStreams != null && !Array.isArray(subStreams)) {
+    return { error: 'subStreams must be a list.' };
+  }
+  return {
+    data: {
+      interviewDate, forProject, interviewerName, candidateName, interviewStream,
+      // Keep the defined order and drop duplicates.
+      subStreams: MOCK_INTERVIEW_SUB_STREAMS.filter((s) => (subStreams || []).includes(s))
+        .concat((subStreams || []).filter((s) => !MOCK_INTERVIEW_SUB_STREAMS.includes(s))),
+      communicationSkills, confidenceLevel, overallStatus, detailedFeedback,
+    },
+  };
+};
+
+app.get('/api/mock-interviews', async (req, res) => {
+  const records = await MockInterview.find().sort({ interviewDate: -1, createdAt: -1 });
+  res.json(records);
+});
+
+// Distinct project, interviewer and candidate names already saved, for the form's
+// autocomplete. Declared before /api/mock-interviews/:id so "names" is not treated as an id.
+app.get('/api/mock-interviews/names', async (req, res) => {
+  const sortNames = (names) =>
+    names.filter((n) => typeof n === 'string' && n.trim()).sort((a, b) => a.localeCompare(b));
+  const [projectNames, interviewerNames, candidateNames] = await Promise.all([
+    MockInterview.distinct('forProject'),
+    MockInterview.distinct('interviewerName'),
+    MockInterview.distinct('candidateName'),
+  ]);
+  res.json({
+    projectNames: sortNames(projectNames),
+    interviewerNames: sortNames(interviewerNames),
+    candidateNames: sortNames(candidateNames),
+  });
+});
+
+app.get('/api/mock-interviews/:id', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid id.' });
+  }
+  const record = await MockInterview.findById(req.params.id);
+  if (!record) return res.status(404).json({ error: 'Mock interview feedback not found.' });
+  res.json(record);
+});
+
+app.post('/api/mock-interviews', async (req, res) => {
+  const { data, error } = parseMockInterviewBody(req.body);
+  if (error) return res.status(400).json({ error });
+  const record = new MockInterview(data);
+  try {
+    await record.save();
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({ error: err.message });
+    }
+    throw err;
+  }
+  res.status(201).json(record);
+});
+
+app.put('/api/mock-interviews/:id', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid id.' });
+  }
+  const { data, error } = parseMockInterviewBody(req.body);
+  if (error) return res.status(400).json({ error });
+  let record;
+  try {
+    record = await MockInterview.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({ error: err.message });
+    }
+    throw err;
+  }
+  if (!record) return res.status(404).json({ error: 'Mock interview feedback not found.' });
+  res.json(record);
+});
+
+app.delete('/api/mock-interviews/:id', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid id.' });
+  }
+  const record = await MockInterview.findByIdAndDelete(req.params.id);
+  if (!record) return res.status(404).json({ error: 'Mock interview feedback not found.' });
+  res.status(204).end();
+});
+
 // Swagger API documentation
 const swaggerOptions = {
   definition: {
