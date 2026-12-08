@@ -264,6 +264,67 @@
         }
       },
       "response": []
+    },
+    {
+      "name": "logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Runs last: ends the demo session started by the collection's login, so",
+              "// an install run leaves no open session behind.",
+              "pm.test(\"Logged out (204)\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});",
+              "",
+              "const endedToken = pm.environment.get(\"token\");",
+              "pm.environment.unset(\"token\");",
+              "",
+              "// The ended token must no longer be accepted.",
+              "pm.sendRequest({",
+              "    url: pm.environment.get(\"URL\") + \":5002/api/session/heartbeat\",",
+              "    method: \"POST\",",
+              "    header: { \"Authorization\": \"Bearer \" + endedToken }",
+              "}, function (err, res) {",
+              "    pm.test(\"Session has ended\", function () {",
+              "        pm.expect(err).to.equal(null);",
+              "        pm.expect(res.code).to.equal(401);",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{URL}}:5002/api/logout",
+          "host": [
+            "{{URL}}"
+          ],
+          "port": "5002",
+          "path": [
+            "api",
+            "logout"
+          ]
+        }
+      },
+      "response": []
     }
   ],
   "event": [
