@@ -13,6 +13,7 @@
           "listen": "prerequest",
           "script": {
             "exec": [
+              "const _ = require('lodash');",
               "function isExpired(token) {",
               "    try {",
               "        const payload = JSON.parse(atob(token.split(\".\")[1]));",
@@ -177,6 +178,7 @@
           "listen": "prerequest",
           "script": {
             "exec": [
+              "const _ = require('lodash');",
               "function isExpired(token) {",
               "    try {",
               "        const payload = JSON.parse(atob(token.split(\".\")[1]));",
@@ -326,6 +328,7 @@
           "listen": "prerequest",
           "script": {
             "exec": [
+              "const _ = require('lodash');",
               "// Unique email per run so repeated runs don't hit 409 (duplicate email)",
               "pm.variables.set(\"registerEmail\", `user_${Date.now()}_${_.random(1000, 9999)}@example.com`);"
             ],
