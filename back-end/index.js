@@ -728,7 +728,7 @@ app.delete('/api/prism/:id', async (req, res) => {
   res.status(204).end();
 });
 
-// Agal: Mock Interview Feedback (stored in the "mockInterviewFeedback" collection
+// Agal: Mock Interview Feedback (stored in the "mockInterview" collection
 // of the main database).
 const MOCK_INTERVIEW_STREAMS = [
   'Functional', 'Guidewire', 'Test Automation', 'Performance Testing', 'Data Migration', 'ETL DEV', 'Agile',
@@ -750,7 +750,7 @@ const mockInterviewSchema = new mongoose.Schema({
   overallStatus: { type: String, enum: MOCK_INTERVIEW_RATINGS, required: true },
   detailedFeedback: { type: String, trim: true, maxlength: 4000, default: '' },
 }, { timestamps: true });
-const MockInterview = mongoose.model('MockInterview', mockInterviewSchema, 'mockInterviewFeedback');
+const MockInterview = mongoose.model('MockInterview', mockInterviewSchema, 'mockInterview');
 
 // Picks the allowed fields from a request body. Returns { data } or { error }.
 const parseMockInterviewBody = (body) => {
