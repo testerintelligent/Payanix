@@ -864,8 +864,16 @@ const swaggerOptions = {
     tags: [
       { name: 'Auth', description: 'Login and authentication' },
       { name: 'Trainings', description: 'Operations related to employee training records' },
-      { name: 'Candidates', description: 'Operations related to candidate assessment records' }
-    ]
+      { name: 'Candidates', description: 'Operations related to candidate assessment records' },
+      { name: 'PRISM', description: 'PRISM session feedback (stored in the "prism" collection of the PRISM database)' },
+      { name: 'Agal', description: 'Agal mock interview feedback (stored in the "mockInterview" collection)' }
+    ],
+    components: {
+      securitySchemes: {
+        // Token returned as "sessionToken" by POST /api/login.
+        bearerAuth: { type: 'http', scheme: 'bearer', description: 'The sessionToken returned by POST /api/login' },
+      },
+    },
   },
   apis: ['./index.js'], // Path to the API docs
 };
@@ -1534,6 +1542,471 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     responses:
  *       204:
  *         description: Candidate assessment record deleted
+ */
+
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     PrismInput:
+ *       type: object
+ *       required:
+ *         - sessionDate
+ *         - projectName
+ *         - presenterName
+ *         - mentorName
+ *         - activityType
+ *         - attendance
+ *         - confidence
+ *         - clarity
+ *         - sentenceFormation
+ *         - grammar
+ *         - pronunciation
+ *         - overallFeedback
+ *       properties:
+ *         sessionDate:
+ *           type: string
+ *           format: date
+ *           example: '2026-12-01'
+ *         projectName:
+ *           type: string
+ *           example: ABC
+ *         presenterName:
+ *           type: string
+ *           example: Priya Raman
+ *         mentorName:
+ *           type: string
+ *           example: Arun Kumar
+ *         activityType:
+ *           type: string
+ *           enum: [Practice, Assessment, Mentoring]
+ *         attendance:
+ *           type: string
+ *           enum: [Present, Absent]
+ *         confidence:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *           example: 4
+ *         clarity:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *           example: 4
+ *         sentenceFormation:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *           example: 3
+ *         grammar:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *           example: 4
+ *         pronunciation:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *           example: 5
+ *         overallFeedback:
+ *           type: string
+ *           enum: [Good, Need Improvement]
+ *         areaOfImprovement:
+ *           type: string
+ *           maxLength: 2000
+ *           default: ''
+ *     Prism:
+ *       allOf:
+ *         - type: object
+ *           properties:
+ *             _id:
+ *               type: string
+ *               example: 6752f0c1a2b3c4d5e6f70812
+ *         - $ref: '#/components/schemas/PrismInput'
+ *         - type: object
+ *           properties:
+ *             createdAt:
+ *               type: string
+ *               format: date-time
+ *             updatedAt:
+ *               type: string
+ *               format: date-time
+ *     MockInterviewInput:
+ *       type: object
+ *       required:
+ *         - interviewDate
+ *         - forProject
+ *         - interviewerName
+ *         - candidateName
+ *         - interviewStream
+ *         - communicationSkills
+ *         - confidenceLevel
+ *         - overallStatus
+ *       properties:
+ *         interviewDate:
+ *           type: string
+ *           format: date
+ *           example: '2026-12-01'
+ *         forProject:
+ *           type: string
+ *           example: ABC
+ *         interviewerName:
+ *           type: string
+ *           example: Arun Kumar
+ *         candidateName:
+ *           type: string
+ *           example: Priya Raman
+ *         interviewStream:
+ *           type: string
+ *           enum: [Functional, Guidewire, Test Automation, Performance Testing, Data Migration, ETL DEV, Agile]
+ *         subStreams:
+ *           type: array
+ *           description: Saved in the order listed here, without duplicates
+ *           default: []
+ *           items:
+ *             type: string
+ *             enum: [GW - PC, GW - BC, GW - CC, GW - Digital, GW - Integration, Selenium, Java, TestCafe, Playwright-TypeScript, Playwright-C#, API Testing]
+ *         communicationSkills:
+ *           type: string
+ *           enum: [Good, Needs Improvement]
+ *         confidenceLevel:
+ *           type: string
+ *           enum: [Good, Needs Improvement]
+ *         overallStatus:
+ *           type: string
+ *           enum: [Good, Needs Improvement]
+ *         detailedFeedback:
+ *           type: string
+ *           maxLength: 4000
+ *           default: ''
+ *     MockInterview:
+ *       allOf:
+ *         - type: object
+ *           properties:
+ *             _id:
+ *               type: string
+ *               example: 6752f0c1a2b3c4d5e6f70812
+ *         - $ref: '#/components/schemas/MockInterviewInput'
+ *         - type: object
+ *           properties:
+ *             createdAt:
+ *               type: string
+ *               format: date-time
+ *             updatedAt:
+ *               type: string
+ *               format: date-time
+ *     ErrorResponse:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: string
+ *   responses:
+ *     Unauthorized:
+ *       description: Missing, invalid or ended session token
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ErrorResponse'
+ *     BadRequest:
+ *       description: Invalid request body or id
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ErrorResponse'
+ *   parameters:
+ *     RecordId:
+ *       in: path
+ *       name: id
+ *       required: true
+ *       description: MongoDB ObjectId of the record
+ *       schema:
+ *         type: string
+ */
+
+/**
+ * @swagger
+ * /api/prism:
+ *   get:
+ *     summary: Get all PRISM entries
+ *     description: Newest session date first.
+ *     tags: [PRISM]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of PRISM entries
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Prism'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *   post:
+ *     summary: Create a PRISM entry
+ *     tags: [PRISM]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/PrismInput'
+ *     responses:
+ *       201:
+ *         description: PRISM entry created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Prism'
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+
+/**
+ * @swagger
+ * /api/prism/names:
+ *   get:
+ *     summary: Get the presenter and mentor names already saved
+ *     description: Distinct, sorted names, used by the PRISM form's autocomplete.
+ *     tags: [PRISM]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Presenter and mentor names
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 presenterNames:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                 mentorNames:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+
+/**
+ * @swagger
+ * /api/prism/{id}:
+ *   get:
+ *     summary: Get a PRISM entry
+ *     tags: [PRISM]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/RecordId'
+ *     responses:
+ *       200:
+ *         description: The PRISM entry
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Prism'
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         description: PRISM entry not found
+ *   put:
+ *     summary: Update a PRISM entry
+ *     description: Replaces the entry's fields; send every required field.
+ *     tags: [PRISM]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/RecordId'
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/PrismInput'
+ *     responses:
+ *       200:
+ *         description: PRISM entry updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Prism'
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         description: PRISM entry not found
+ *   delete:
+ *     summary: Delete a PRISM entry
+ *     tags: [PRISM]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/RecordId'
+ *     responses:
+ *       204:
+ *         description: PRISM entry deleted
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         description: PRISM entry not found
+ */
+
+/**
+ * @swagger
+ * /api/mock-interviews:
+ *   get:
+ *     summary: Get all Agal mock interview feedback
+ *     description: Newest interview date first.
+ *     tags: [Agal]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of mock interview feedback
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/MockInterview'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *   post:
+ *     summary: Create mock interview feedback
+ *     tags: [Agal]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/MockInterviewInput'
+ *     responses:
+ *       201:
+ *         description: Mock interview feedback created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MockInterview'
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+
+/**
+ * @swagger
+ * /api/mock-interviews/names:
+ *   get:
+ *     summary: Get the project, interviewer and candidate names already saved
+ *     description: Distinct, sorted names, used by the Agal form's autocomplete.
+ *     tags: [Agal]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Project, interviewer and candidate names
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 projectNames:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                 interviewerNames:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                 candidateNames:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+
+/**
+ * @swagger
+ * /api/mock-interviews/{id}:
+ *   get:
+ *     summary: Get mock interview feedback
+ *     tags: [Agal]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/RecordId'
+ *     responses:
+ *       200:
+ *         description: The mock interview feedback
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MockInterview'
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         description: Mock interview feedback not found
+ *   put:
+ *     summary: Update mock interview feedback
+ *     description: Replaces the record's fields; send every required field.
+ *     tags: [Agal]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/RecordId'
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/MockInterviewInput'
+ *     responses:
+ *       200:
+ *         description: Mock interview feedback updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MockInterview'
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         description: Mock interview feedback not found
+ *   delete:
+ *     summary: Delete mock interview feedback
+ *     tags: [Agal]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/RecordId'
+ *     responses:
+ *       204:
+ *         description: Mock interview feedback deleted
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         description: Mock interview feedback not found
  */
 
 // Central error handler. Express 5 forwards any error thrown/rejected by an
