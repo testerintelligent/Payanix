@@ -874,6 +874,9 @@ const swaggerOptions = {
         bearerAuth: { type: 'http', scheme: 'bearer', description: 'The sessionToken returned by POST /api/login' },
       },
     },
+    // Every endpoint needs the session token unless its docs say "security: []"
+    // (the routes in PUBLIC_API_ROUTES).
+    security: [{ bearerAuth: [] }],
   },
   apis: ['./index.js'], // Path to the API docs
 };
@@ -932,6 +935,10 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *           items:
  *             type: string
  *             enum: [hiring, training, onboarding, prism, agal]
+ *         sessionToken:
+ *           type: string
+ *           description: 'Send as "Authorization: Bearer <sessionToken>" on every other endpoint'
+ *           example: 3f9c2a7e5b1d4c8a9e6f0b2d7c4a1e8f3b5d9c2a7e6f1b4d8c3a5e9f2b7d1c6a
  */
 
 /**
@@ -939,8 +946,9 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/login:
  *   post:
  *     summary: Log in with the demo credentials or a registered user
- *     description: Validates loginId/password against the demo account (default login ID "testing@testing.com", password "testing", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. No session or token is issued; the front-end treats a 200 response as authenticated.
+ *     description: 'Validates loginId/password against the demo account (set by the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables; demo / 12345 in the development and production .env files) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. On success it starts a session (stored in the "userSession" collection) and returns its sessionToken. Send that token as "Authorization: Bearer <sessionToken>" on every other endpoint (use Authorize above); idle sessions are removed after 12 hours.'
  *     tags: [Auth]
+ *     security: []
  *     requestBody:
  *       required: true
  *       content:
@@ -1067,6 +1075,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Sign up a new user
  *     description: Creates a user in the "registeredUser" collection with role "User" (any role in the request is ignored) and access to the PRISM tile only; an admin can grant more tiles from the User Access page. The password is stored as a salted scrypt hash.
  *     tags: [Auth]
+ *     security: []
  *     requestBody:
  *       required: true
  *       content:
@@ -1730,8 +1739,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Get all PRISM entries
  *     description: Newest session date first.
  *     tags: [PRISM]
- *     security:
- *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: List of PRISM entries
@@ -1746,8 +1753,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *   post:
  *     summary: Create a PRISM entry
  *     tags: [PRISM]
- *     security:
- *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -1774,8 +1779,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Get the presenter and mentor names already saved
  *     description: Distinct, sorted names, used by the PRISM form's autocomplete.
  *     tags: [PRISM]
- *     security:
- *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Presenter and mentor names
@@ -1802,8 +1805,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *   get:
  *     summary: Get a PRISM entry
  *     tags: [PRISM]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - $ref: '#/components/parameters/RecordId'
  *     responses:
@@ -1823,8 +1824,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Update a PRISM entry
  *     description: Replaces the entry's fields; send every required field.
  *     tags: [PRISM]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - $ref: '#/components/parameters/RecordId'
  *     requestBody:
@@ -1849,8 +1848,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *   delete:
  *     summary: Delete a PRISM entry
  *     tags: [PRISM]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - $ref: '#/components/parameters/RecordId'
  *     responses:
@@ -1871,8 +1868,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Get all Agal mock interview feedback
  *     description: Newest interview date first.
  *     tags: [Agal]
- *     security:
- *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: List of mock interview feedback
@@ -1887,8 +1882,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *   post:
  *     summary: Create mock interview feedback
  *     tags: [Agal]
- *     security:
- *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -1915,8 +1908,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Get the project, interviewer and candidate names already saved
  *     description: Distinct, sorted names, used by the Agal form's autocomplete.
  *     tags: [Agal]
- *     security:
- *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Project, interviewer and candidate names
@@ -1947,8 +1938,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *   get:
  *     summary: Get mock interview feedback
  *     tags: [Agal]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - $ref: '#/components/parameters/RecordId'
  *     responses:
@@ -1968,8 +1957,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *     summary: Update mock interview feedback
  *     description: Replaces the record's fields; send every required field.
  *     tags: [Agal]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - $ref: '#/components/parameters/RecordId'
  *     requestBody:
@@ -1994,8 +1981,6 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *   delete:
  *     summary: Delete mock interview feedback
  *     tags: [Agal]
- *     security:
- *       - bearerAuth: []
  *     parameters:
  *       - $ref: '#/components/parameters/RecordId'
  *     responses:
