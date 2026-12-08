@@ -931,7 +931,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/login:
  *   post:
  *     summary: Log in with the demo credentials or a registered user
- *     description: Validates loginId/password against the demo account (default login ID "demo", password "1234", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. No session or token is issued; the front-end treats a 200 response as authenticated.
+ *     description: Validates loginId/password against the demo account (default login ID "testing@testing.com", password "testing", configurable via the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. No session or token is issued; the front-end treats a 200 response as authenticated.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
