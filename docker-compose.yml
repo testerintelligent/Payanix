@@ -55,7 +55,7 @@
         - -e
         - Payanix-${NEWMAN_ENV:-Local}.postman_environment.json
         - -n
-        - "0"
+        - "1"
       profiles:
         - test
       depends_on:
