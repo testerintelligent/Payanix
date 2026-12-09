@@ -58,6 +58,8 @@ import PrismDashboard from "./PrismDashboard";
 import PrismPerformance from "./PrismPerformance";
 import MockInterview from "./MockInterview";
 import MockInterviewSummary from "./MockInterviewSummary";
+import MockInterviewDashboard from "./MockInterviewDashboard";
+import MockInterviewPerformance from "./MockInterviewPerformance";
 import { MockInterviewRecord } from "./mockInterviewShared";
 import RecordVoiceOverIcon from "@mui/icons-material/RecordVoiceOver";
 import LeaderboardIcon from "@mui/icons-material/Leaderboard";
@@ -159,6 +161,8 @@ function App() {
   // Agal tile: Mock Interview Feedback form and summary.
   const [showMockInterview, setShowMockInterview] = useState(false);
   const [showMockInterviewSummary, setShowMockInterviewSummary] = useState(false);
+  const [showMockInterviewDashboard, setShowMockInterviewDashboard] = useState(false);
+  const [showMockInterviewPerformance, setShowMockInterviewPerformance] = useState(false);
   // Mock interview record being edited in the form (null = creating a new entry).
   const [editingMockInterview, setEditingMockInterview] = useState<MockInterviewRecord | null>(null);
   const [showPrism, setShowPrism] = useState(false);
@@ -452,6 +456,8 @@ function App() {
     setShowOnboarding(false);
     setShowMockInterview(false);
     setShowMockInterviewSummary(false);
+    setShowMockInterviewDashboard(false);
+    setShowMockInterviewPerformance(false);
     setShowPrism(false);
     setShowPrismSummary(false);
     setShowPrismDashboard(false);
@@ -682,6 +688,32 @@ function App() {
       },
     },
     {
+      key: "mockInterviewDashboard",
+      adminOnly: true,
+      label: "Executive Dashboard",
+      icon: <TrendingUpIcon />,
+      active: showMockInterviewDashboard,
+      section: "agal" as const,
+      onClick: () => {
+        resetViews();
+        setSection("agal");
+        setShowMockInterviewDashboard(true);
+      },
+    },
+    {
+      key: "mockInterviewPerformance",
+      adminOnly: true,
+      label: "Performance",
+      icon: <LeaderboardIcon />,
+      active: showMockInterviewPerformance,
+      section: "agal" as const,
+      onClick: () => {
+        resetViews();
+        setSection("agal");
+        setShowMockInterviewPerformance(true);
+      },
+    },
+    {
       key: "userAccess",
       adminOnly: true,
       label: "User Access",
@@ -824,7 +856,7 @@ function App() {
                   {userName ? `Welcome, ${userName}` : "Welcome"}
                 </Typography>
                 <Typography variant="body2" sx={{ color: "#6B7280", mb: 2.5 }}>
-                  Choose where you'd like to go
+                  Choose APP to explore
                 </Typography>
                 <Box
                   sx={{
@@ -1053,7 +1085,7 @@ function App() {
                       variant="body2"
                       sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
-                      Open the PRISM workspace
+                      Capture Presentation Feedback
                     </Typography>
                   </Box>
                   )}
@@ -1109,7 +1141,7 @@ function App() {
                       variant="body2"
                       sx={{ color: "#6B7280", mt: 0.5, fontSize: "1.05rem" }}
                     >
-                      Open the Agal workspace
+                      Record MockInterview Feedback
                     </Typography>
                   </Box>
                   )}
@@ -1223,6 +1255,12 @@ function App() {
                 setShowMockInterview(true);
               }}
             />
+          )}
+          {canViewSummaries && canAccess("agal") && showMockInterviewDashboard && (
+            <MockInterviewDashboard />
+          )}
+          {canViewSummaries && canAccess("agal") && showMockInterviewPerformance && (
+            <MockInterviewPerformance />
           )}
           {canViewSummaries && canAccess("training") && showTable && (
             <>
