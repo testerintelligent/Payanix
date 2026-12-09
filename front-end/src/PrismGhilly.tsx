@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { Alert, Box, Paper, Typography } from "@mui/material";
+import { Alert, Box, Typography } from "@mui/material";
 import CloudIcon from "@mui/icons-material/Cloud";
 import { PRISM_API_URL, PrismRecord } from "./prismShared";
-import WordCloud, { buildWords } from "./WordCloud";
+import WordCloud, { WordCloudCard, buildWords } from "./WordCloud";
 
-// "Ghilly" page of the PRISM tile: word cloud of mentor names.
+// "Ghilly" page of the PRISM tile: word clouds of mentor and presenter names.
 const PrismGhilly: React.FC = () => {
   const [records, setRecords] = useState<PrismRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +17,11 @@ const PrismGhilly: React.FC = () => {
       .catch(() => setError("Could not load PRISM records."));
   }, []);
 
-  const words = useMemo(() => buildWords(records.map((r) => r.mentorName)), [records]);
+  const mentorWords = useMemo(() => buildWords(records.map((r) => r.mentorName)), [records]);
+  const presenterWords = useMemo(
+    () => buildWords(records.map((r) => r.presenterName)),
+    [records]
+  );
 
   return (
     <Box
@@ -42,39 +46,40 @@ const PrismGhilly: React.FC = () => {
         </Alert>
       )}
 
-      <Paper
-        elevation={0}
+      <Box
         sx={{
-          p: 2,
-          borderRadius: 3,
-          border: "1px solid #E7E3F1",
-          boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
-          background: "#ffffff",
           flex: "4 1 0",
           minHeight: 0,
-          overflow: "auto",
           display: "flex",
-          flexDirection: "column",
+          flexDirection: { xs: "column", md: "row" },
+          gap: 2,
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5, flex: "0 0 auto" }}>
-          <CloudIcon sx={{ color: "#6846C6" }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#2d2540" }}>
-            Mentor Name Word Cloud
-          </Typography>
-        </Box>
-        <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
-          Larger names mentored more PRISM sessions. Hover a name for its count.
-        </Typography>
-        <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>
+        <WordCloudCard
+          title="Mentor Name Word Cloud"
+          description="Larger names mentored more PRISM sessions. Hover a name for its count."
+          icon={<CloudIcon sx={{ color: "#6846C6" }} />}
+        >
           <WordCloud
-            words={words}
+            words={mentorWords}
             unit={["PRISM entry", "PRISM entries"]}
             emptyMessage="No mentor names recorded yet."
             ariaLabel="Word cloud of mentor names"
           />
-        </Box>
-      </Paper>
+        </WordCloudCard>
+        <WordCloudCard
+          title="Presenter Name Word Cloud"
+          description="Larger names presented in more PRISM sessions. Hover a name for its count."
+          icon={<CloudIcon sx={{ color: "#6846C6" }} />}
+        >
+          <WordCloud
+            words={presenterWords}
+            unit={["PRISM entry", "PRISM entries"]}
+            emptyMessage="No presenter names recorded yet."
+            ariaLabel="Word cloud of presenter names"
+          />
+        </WordCloudCard>
+      </Box>
       <Box sx={{ flex: "1 1 0" }} />
     </Box>
   );

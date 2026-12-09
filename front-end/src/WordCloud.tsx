@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Tooltip, Typography } from "@mui/material";
+import { Box, Paper, Tooltip, Typography } from "@mui/material";
 
 // Word cloud shared by the PRISM and Agal "Ghilly" pages.
 
@@ -111,4 +111,39 @@ export const WordCloud: React.FC<{
   );
 };
 
+// A titled card holding one word cloud; the Ghilly pages show these side by side.
+export const WordCloudCard: React.FC<{
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, description, icon, children }) => (
+  <Paper
+    elevation={0}
+    sx={{
+      p: 2,
+      borderRadius: 3,
+      border: "1px solid #E7E3F1",
+      boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
+      background: "#ffffff",
+      flex: "1 1 0",
+      minWidth: 0,
+      minHeight: 0,
+      overflow: "auto",
+      display: "flex",
+      flexDirection: "column",
+    }}
+  >
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5, flex: "0 0 auto" }}>
+      {icon}
+      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#2d2540" }}>
+        {title}
+      </Typography>
+    </Box>
+    <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
+      {description}
+    </Typography>
+    <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>{children}</Box>
+  </Paper>
+);
 export default WordCloud;
