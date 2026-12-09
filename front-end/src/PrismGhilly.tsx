@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { Alert, Box, Typography } from "@mui/material";
+import { Alert, Box, MenuItem, TextField, Typography } from "@mui/material";
 import CloudIcon from "@mui/icons-material/Cloud";
 import { PRISM_API_URL, PrismRecord } from "./prismShared";
-import WordCloud, { WordCloudCard, buildWords } from "./WordCloud";
+import WordCloud, { WordCloudCard, buildWords, extractWords } from "./WordCloud";
 
-// "Ghilly" page of the PRISM tile: word clouds of mentor and presenter names.
+const ALL_PRESENTERS = "";
+
+// "Ghilly" page of the PRISM tile: word clouds of mentor and presenter names,
+// and of the words used most in "Area of Improvement", filterable by presenter.
 const PrismGhilly: React.FC = () => {
   const [records, setRecords] = useState<PrismRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [presenter, setPresenter] = useState<string>(ALL_PRESENTERS);
 
   useEffect(() => {
     axios
@@ -22,6 +26,17 @@ const PrismGhilly: React.FC = () => {
     () => buildWords(records.map((r) => r.presenterName)),
     [records]
   );
+  const presenterOptions = useMemo(
+    () => presenterWords.map((w) => w.text).sort((a, b) => a.localeCompare(b)),
+    [presenterWords]
+  );
+  const improvementWords = useMemo(() => {
+    const key = presenter.toLowerCase();
+    const selected = presenter
+      ? records.filter((r) => (r.presenterName || "").trim().toLowerCase() === key)
+      : records;
+    return buildWords(extractWords(selected.map((r) => r.areaOfImprovement)));
+  }, [records, presenter]);
 
   return (
     <Box
@@ -48,11 +63,12 @@ const PrismGhilly: React.FC = () => {
 
       <Box
         sx={{
-          flex: "4 1 0",
+          flex: "1 1 0",
           minHeight: 0,
           display: "flex",
           flexDirection: { xs: "column", md: "row" },
           gap: 2,
+          mb: 2,
         }}
       >
         <WordCloudCard
@@ -80,7 +96,44 @@ const PrismGhilly: React.FC = () => {
           />
         </WordCloudCard>
       </Box>
-      <Box sx={{ flex: "1 1 0" }} />
+
+      <Box sx={{ flex: "1 1 0", minHeight: 0, display: "flex" }}>
+        <WordCloudCard
+          title="Area of Improvement Word Cloud"
+          description="Larger words appear more often in Area of Improvement. Hover a word for its count."
+          icon={<CloudIcon sx={{ color: "#6846C6" }} />}
+          action={
+            <TextField
+              select
+              size="small"
+              label="Presenter Name"
+              value={presenter}
+              onChange={(e) => setPresenter(e.target.value)}
+              sx={{ minWidth: 220 }}
+              SelectProps={{ displayEmpty: true }}
+              InputLabelProps={{ shrink: true }}
+            >
+              <MenuItem value={ALL_PRESENTERS}>All presenters</MenuItem>
+              {presenterOptions.map((name) => (
+                <MenuItem key={name.toLowerCase()} value={name}>
+                  {name}
+                </MenuItem>
+              ))}
+            </TextField>
+          }
+        >
+          <WordCloud
+            words={improvementWords}
+            unit={["mention", "mentions"]}
+            emptyMessage={
+              presenter
+                ? `No area of improvement recorded for ${presenter}.`
+                : "No area of improvement recorded yet."
+            }
+            ariaLabel="Word cloud of area of improvement words"
+          />
+        </WordCloudCard>
+      </Box>
     </Box>
   );
 };

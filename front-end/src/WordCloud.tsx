@@ -31,6 +31,31 @@ export const buildWords = (names: (string | undefined | null)[]): WordEntry[] =>
   );
 };
 
+// Common English words left out of free-text word clouds.
+const STOP_WORDS = new Set(
+  (
+    "a about above after again all also am an and any are as at be because been before being " +
+    "below between both but by can could did do does doing down during each few for from further " +
+    "had has have having he her here hers him his how i if in into is it its itself just me more " +
+    "most my no nor not now of off on once only or other our ours out over own same she should so " +
+    "some such than that the their theirs them then there these they this those through to too " +
+    "under until up us very was we were what when where which while who whom why will with would " +
+    "you your yours need needs needed improve improvement improvements improving bit lot little " +
+    "much well good better still etc"
+  ).split(" ")
+);
+
+// Splits free text into lower-case words, skipping stop words, numbers and
+// words shorter than three letters.
+export const extractWords = (texts: (string | undefined | null)[]): string[] =>
+  texts.flatMap((text) =>
+    (text || "")
+      .toLowerCase()
+      .split(/[^a-z']+/)
+      .map((w) => w.replace(/^'+|'+$/g, ""))
+      .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
+  );
+
 // Puts the biggest words in the middle and alternates the rest to either
 // side, so the cloud looks balanced rather than sorted.
 const centreOut = <T,>(items: T[]): T[] => {
@@ -116,8 +141,10 @@ export const WordCloudCard: React.FC<{
   title: string;
   description: string;
   icon: React.ReactNode;
+  // Optional control shown at the right of the title row, e.g. a filter.
+  action?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, description, icon, children }) => (
+}> = ({ title, description, icon, action, children }) => (
   <Paper
     elevation={0}
     sx={{
@@ -139,6 +166,7 @@ export const WordCloudCard: React.FC<{
       <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#2d2540" }}>
         {title}
       </Typography>
+      {action && <Box sx={{ ml: "auto" }}>{action}</Box>}
     </Box>
     <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
       {description}
