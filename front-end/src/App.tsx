@@ -56,13 +56,16 @@ import Prism from "./Prism";
 import PrismSummary from "./PrismSummary";
 import PrismDashboard from "./PrismDashboard";
 import PrismPerformance from "./PrismPerformance";
+import PrismGhilly from "./PrismGhilly";
 import MockInterview from "./MockInterview";
 import MockInterviewSummary from "./MockInterviewSummary";
 import MockInterviewDashboard from "./MockInterviewDashboard";
 import MockInterviewPerformance from "./MockInterviewPerformance";
+import MockInterviewGhilly from "./MockInterviewGhilly";
 import { MockInterviewRecord } from "./mockInterviewShared";
 import RecordVoiceOverIcon from "@mui/icons-material/RecordVoiceOver";
 import LeaderboardIcon from "@mui/icons-material/Leaderboard";
+import CloudIcon from "@mui/icons-material/Cloud";
 import UserAccess from "./UserAccess";
 import LiveUsers from "./LiveUsers";
 import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
@@ -163,12 +166,14 @@ function App() {
   const [showMockInterviewSummary, setShowMockInterviewSummary] = useState(false);
   const [showMockInterviewDashboard, setShowMockInterviewDashboard] = useState(false);
   const [showMockInterviewPerformance, setShowMockInterviewPerformance] = useState(false);
+  const [showMockInterviewGhilly, setShowMockInterviewGhilly] = useState(false);
   // Mock interview record being edited in the form (null = creating a new entry).
   const [editingMockInterview, setEditingMockInterview] = useState<MockInterviewRecord | null>(null);
   const [showPrism, setShowPrism] = useState(false);
   const [showPrismSummary, setShowPrismSummary] = useState(false);
   const [showPrismDashboard, setShowPrismDashboard] = useState(false);
   const [showPrismPerformance, setShowPrismPerformance] = useState(false);
+  const [showPrismGhilly, setShowPrismGhilly] = useState(false);
   const [showUserAccess, setShowUserAccess] = useState(false);
   const [showLiveUsers, setShowLiveUsers] = useState(false);
   // Message for the login screen, e.g. after an admin ended this session.
@@ -458,10 +463,12 @@ function App() {
     setShowMockInterviewSummary(false);
     setShowMockInterviewDashboard(false);
     setShowMockInterviewPerformance(false);
+    setShowMockInterviewGhilly(false);
     setShowPrism(false);
     setShowPrismSummary(false);
     setShowPrismDashboard(false);
     setShowPrismPerformance(false);
+    setShowPrismGhilly(false);
     setShowUserAccess(false);
     setShowLiveUsers(false);
   };
@@ -662,6 +669,19 @@ function App() {
       },
     },
     {
+      key: "prismGhilly",
+      adminOnly: true,
+      label: "Ghilly",
+      icon: <CloudIcon />,
+      active: showPrismGhilly,
+      section: "prism" as const,
+      onClick: () => {
+        resetViews();
+        setSection("prism");
+        setShowPrismGhilly(true);
+      },
+    },
+    {
       key: "mockInterview",
       label: "Mock Interview Feedback",
       icon: <RecordVoiceOverIcon />,
@@ -711,6 +731,19 @@ function App() {
         resetViews();
         setSection("agal");
         setShowMockInterviewPerformance(true);
+      },
+    },
+    {
+      key: "mockInterviewGhilly",
+      adminOnly: true,
+      label: "Ghilly",
+      icon: <CloudIcon />,
+      active: showMockInterviewGhilly,
+      section: "agal" as const,
+      onClick: () => {
+        resetViews();
+        setSection("agal");
+        setShowMockInterviewGhilly(true);
       },
     },
     {
@@ -1226,6 +1259,7 @@ function App() {
           )}
           {canViewSummaries && canAccess("prism") && showPrismDashboard && <PrismDashboard />}
           {canViewSummaries && canAccess("prism") && showPrismPerformance && <PrismPerformance />}
+          {canViewSummaries && canAccess("prism") && showPrismGhilly && <PrismGhilly />}
           {isAdmin && showUserAccess && <UserAccess />}
           {isAdmin && showLiveUsers && <LiveUsers />}
           {canAccess("onboarding") && showOnboarding && (
@@ -1262,6 +1296,7 @@ function App() {
           {canViewSummaries && canAccess("agal") && showMockInterviewPerformance && (
             <MockInterviewPerformance />
           )}
+          {canViewSummaries && canAccess("agal") && showMockInterviewGhilly && <MockInterviewGhilly />}
           {canViewSummaries && canAccess("training") && showTable && (
             <>
               <Box
