@@ -214,9 +214,11 @@ export const MultiSeriesTrendChart: React.FC<{
         timeZone: "UTC",
       });
     }
+    // "YYYY-MM-01" parses as midnight UTC, so format in UTC too; otherwise
+    // time zones behind UTC would show the previous month.
     const d = new Date(`${iso}-01`);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+    return d.toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
   };
 
   if (categories.length === 0) {

@@ -8,11 +8,12 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import { MultiSeriesTrendChart, StatCard } from "./ExecutiveDashboard";
 import { PRISM_API_URL, PrismRecord } from "./prismShared";
 
-// Session dates are stored as midnight UTC, so the first 10 characters of the
-// ISO string are the calendar date the entry belongs to.
-const dayKey = (value: string) => {
+// Session dates are stored as midnight UTC, so the first 7 characters of the
+// ISO string are the "YYYY-MM" month the entry belongs to. The chart shows
+// month buckets as "Mon YYYY" (e.g. "Dec 2026").
+const monthKey = (value: string) => {
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 7);
 };
 
 const PrismDashboard: React.FC = () => {
@@ -35,11 +36,11 @@ const PrismDashboard: React.FC = () => {
     [records]
   );
 
-  // Number of PRISM entries per session date, oldest first.
+  // Number of PRISM entries per session month, oldest first.
   const trend = useMemo(() => {
     const counts = new Map<string, number>();
     records.forEach((r) => {
-      const key = r.sessionDate ? dayKey(r.sessionDate) : null;
+      const key = r.sessionDate ? monthKey(r.sessionDate) : null;
       if (key) counts.set(key, (counts.get(key) || 0) + 1);
     });
     const categories = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b));
@@ -125,7 +126,7 @@ const PrismDashboard: React.FC = () => {
           </Typography>
         </Box>
         <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
-          Number of PRISM entries recorded for each session date
+          Number of PRISM entries recorded in each month
         </Typography>
         <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>
           <MultiSeriesTrendChart
@@ -133,7 +134,7 @@ const PrismDashboard: React.FC = () => {
             series={trend.series}
             emptyMessage="No PRISM entries yet."
             showDataLabels
-            ariaLabel="Line chart of the number of PRISM entries per session date"
+            ariaLabel="Line chart of the number of PRISM entries per month"
           />
         </Box>
       </Paper>
