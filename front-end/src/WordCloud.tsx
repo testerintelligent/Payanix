@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Box, Paper, Tooltip, Typography } from "@mui/material";
 
 // Word cloud shared by the PRISM and Agal "Ghilly" pages.
@@ -6,8 +6,39 @@ import { Box, Paper, Tooltip, Typography } from "@mui/material";
 // Word colours, cycled by rank so neighbouring words stay distinguishable.
 const WORD_COLORS = ["#6846C6", "#4299e1", "#887bab", "#2d2540", "#00838f", "#8e44ad"];
 
-const MIN_FONT = 14; // px, for the least frequent name
-const MAX_FONT = 56; // px, for the most frequent name
+const MIN_FONT = 14; // px, for the least frequent name, before fitting
+const MAX_FONT = 56; // px, for the most frequent name, before fitting
+
+// Bounds for the factor the font sizes are multiplied by so the cloud fits
+// its card: words never shrink below 0.25x or grow beyond 1.6x.
+const MIN_SCALE = 0.25;
+
+// Only the most frequent words are drawn, so they stay readable in a small card.
+const MAX_WORDS = 60;
+const MAX_SCALE = 1.6;
+
+// Finds the largest font scale at which the words fit inside the box without
+// overflowing, by binary search. Sets the scale as the --wc-scale CSS
+// variable on the box while measuring, and returns it.
+const fitScale = (box: HTMLElement, content: HTMLElement): number => {
+  const fits = (scale: number) => {
+    box.style.setProperty("--wc-scale", String(scale));
+    return (
+      content.scrollHeight <= box.clientHeight + 1 && content.scrollWidth <= box.clientWidth + 1
+    );
+  };
+  if (box.clientHeight === 0 || box.clientWidth === 0) return 1;
+  if (fits(MAX_SCALE)) return MAX_SCALE;
+  let lo = MIN_SCALE;
+  let hi = MAX_SCALE;
+  for (let i = 0; i < 10; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  box.style.setProperty("--wc-scale", String(lo));
+  return lo;
+};
 
 export interface WordEntry {
   text: string;
@@ -70,11 +101,39 @@ export const WordCloud: React.FC<{
   unit: [string, string];
   emptyMessage: string;
   ariaLabel: string;
-}> = ({ words, unit, emptyMessage, ariaLabel }) => {
+}> = ({ words: allWords, unit, emptyMessage, ariaLabel }) => {
+  // buildWords returns the words most frequent first.
+  const words = allWords.slice(0, MAX_WORDS);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  // Re-fit whenever the words change or the card is resized.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const content = contentRef.current;
+    if (!box || !content) return;
+    const refit = () => setScale(fitScale(box, content));
+    refit();
+    const observer = new ResizeObserver(refit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [allWords]);
+
   if (words.length === 0) {
     return (
-      <Box sx={{ py: 6, textAlign: "center", color: "#94a3b8" }}>
-        <Typography variant="body1">{emptyMessage}</Typography>
+      <Box
+        sx={{
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          color: "#94a3b8",
+          px: 1,
+        }}
+      >
+        <Typography variant="body2">{emptyMessage}</Typography>
       </Box>
     );
   }
@@ -93,22 +152,37 @@ export const WordCloud: React.FC<{
 
   return (
     <Box
+      ref={boxRef}
       role="img"
       aria-label={`${ariaLabel}: ${words
         .map((w) => `${w.text} (${w.count})`)
         .join(", ")}`}
+      style={{ "--wc-scale": scale } as React.CSSProperties}
       sx={{
-        display: "flex",
-        flexWrap: "wrap",
-        justifyContent: "center",
-        alignItems: "center",
-        alignContent: "center",
-        columnGap: 3,
-        rowGap: 1,
         height: "100%",
-        p: 2,
+        width: "100%",
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
+      <Box
+        ref={contentRef}
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          alignItems: "center",
+          alignContent: "center",
+          // Gaps shrink and grow with the words.
+          columnGap: "calc(var(--wc-scale) * 18px)",
+          rowGap: "calc(var(--wc-scale) * 6px)",
+          maxWidth: "100%",
+          p: 0.5,
+          boxSizing: "border-box",
+        }}
+      >
       {centreOut(ranked).map((w) => (
         <Tooltip
           key={w.text.toLowerCase()}
@@ -118,7 +192,7 @@ export const WordCloud: React.FC<{
           <Typography
             component="span"
             sx={{
-              fontSize: fontSize(w.count),
+              fontSize: `calc(var(--wc-scale) * ${fontSize(w.count).toFixed(1)}px)`,
               fontWeight: w.rank < 3 ? 800 : 600,
               color: WORD_COLORS[w.rank % WORD_COLORS.length],
               lineHeight: 1.1,
@@ -132,6 +206,7 @@ export const WordCloud: React.FC<{
           </Typography>
         </Tooltip>
       ))}
+      </Box>
     </Box>
   );
 };
@@ -148,7 +223,7 @@ export const WordCloudCard: React.FC<{
   <Paper
     elevation={0}
     sx={{
-      p: 2,
+      p: 1.5,
       borderRadius: 3,
       border: "1px solid #E7E3F1",
       boxShadow: "0 4px 24px rgba(0, 106, 113, 0.12)",
@@ -156,21 +231,56 @@ export const WordCloudCard: React.FC<{
       flex: "1 1 0",
       minWidth: 0,
       minHeight: 0,
-      overflow: "auto",
+      // The cloud scales to fit, so the card itself never scrolls.
+      overflow: "hidden",
       display: "flex",
       flexDirection: "column",
     }}
   >
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5, flex: "0 0 auto" }}>
-      {icon}
-      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#2d2540" }}>
-        {title}
-      </Typography>
-      {action && <Box sx={{ ml: "auto" }}>{action}</Box>}
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        flexWrap: "wrap",
+        columnGap: 1.5,
+        rowGap: 0.75,
+        mb: 0.75,
+        flex: "0 0 auto",
+      }}
+    >
+      {/* The title stays on one line and the description on at most two;
+          longer text ends in "…" and shows in full on hover. */}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, flex: "1 1 200px" }}>
+        <Box sx={{ display: "flex", flex: "0 0 auto" }}>{icon}</Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            variant="subtitle1"
+            noWrap
+            title={title}
+            sx={{ fontWeight: 700, color: "#2d2540", lineHeight: 1.25 }}
+          >
+            {title}
+          </Typography>
+          <Typography
+            variant="caption"
+            title={description}
+            component="div"
+            sx={{
+              color: "#6b7280",
+              lineHeight: 1.3,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {description}
+          </Typography>
+        </Box>
+      </Box>
+      {/* Moves under the title when the card is too narrow for both. */}
+      {action && <Box sx={{ flex: "0 0 auto", ml: "auto" }}>{action}</Box>}
     </Box>
-    <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
-      {description}
-    </Typography>
     <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>{children}</Box>
   </Paper>
 );
