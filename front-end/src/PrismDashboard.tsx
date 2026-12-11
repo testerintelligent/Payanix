@@ -5,7 +5,7 @@ import ShowChartIcon from "@mui/icons-material/ShowChart";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
-import { MultiSeriesTrendChart, StatCard } from "./ExecutiveDashboard";
+import { MultiSeriesTrendChart, ProjectCountTiles, StatCard } from "./ExecutiveDashboard";
 import { PRISM_API_URL, PrismRecord } from "./prismShared";
 
 // Session dates are stored as midnight UTC, so the first 7 characters of the
@@ -27,6 +27,7 @@ const PrismDashboard: React.FC = () => {
       .catch(() => setError("Could not load PRISM records."));
   }, []);
 
+  const projectNames = useMemo(() => records.map((r) => r.projectName), [records]);
   const goodCount = useMemo(
     () => records.filter((r) => r.overallFeedback === "Good").length,
     [records]
@@ -80,6 +81,11 @@ const PrismDashboard: React.FC = () => {
           {error}
         </Alert>
       )}
+
+      <ProjectCountTiles
+        names={projectNames}
+        ariaLabel="PRISM entries per presenter project name"
+      />
 
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mb: 1.5, flex: "0 0 auto" }}>
         <StatCard

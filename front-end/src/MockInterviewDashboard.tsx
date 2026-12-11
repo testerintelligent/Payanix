@@ -5,7 +5,7 @@ import ShowChartIcon from "@mui/icons-material/ShowChart";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
-import { MultiSeriesTrendChart, StatCard } from "./ExecutiveDashboard";
+import { MultiSeriesTrendChart, ProjectCountTiles, StatCard } from "./ExecutiveDashboard";
 import { MOCK_INTERVIEW_API_URL, MockInterviewRecord } from "./mockInterviewShared";
 
 // Interview dates are stored as midnight UTC, so the first 10 characters of the
@@ -27,6 +27,7 @@ const MockInterviewDashboard: React.FC = () => {
       .catch(() => setError("Could not load mock interview records."));
   }, []);
 
+  const projectNames = useMemo(() => records.map((r) => r.forProject), [records]);
   const goodCount = useMemo(
     () => records.filter((r) => r.overallStatus === "Good").length,
     [records]
@@ -80,6 +81,8 @@ const MockInterviewDashboard: React.FC = () => {
           {error}
         </Alert>
       )}
+
+      <ProjectCountTiles names={projectNames} ariaLabel="Mock interviews per project" />
 
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mb: 1.5, flex: "0 0 auto" }}>
         <StatCard

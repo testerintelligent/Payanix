@@ -7,7 +7,9 @@ import ShowChartIcon from "@mui/icons-material/ShowChart";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import TrendingFlatIcon from "@mui/icons-material/TrendingFlat";
+import FolderIcon from "@mui/icons-material/Folder";
 import type { Training } from "./App";
+import { buildWords } from "./WordCloud";
 
 interface ExecutiveDashboardProps {
   trainings: Training[];
@@ -77,6 +79,49 @@ export const Sparkline: React.FC<{ data: number[]; color?: string; ariaLabel?: s
       />
       <circle cx={xOf(lastIndex)} cy={yOf(data[lastIndex])} r={3} fill={color} />
     </svg>
+  );
+};
+
+const PROJECT_TILE_COLORS = ["#6846C6", "#4299e1", "#887bab", "#00838f", "#8e44ad", "#2d2540"];
+
+// One tile per project with how many records it has, most first. Names are
+// grouped case-insensitively and blank names are skipped. The row scrolls
+// sideways when there are more tiles than fit, so it never pushes the chart down.
+export const ProjectCountTiles: React.FC<{
+  names: (string | undefined | null)[];
+  ariaLabel: string;
+}> = ({ names, ariaLabel }) => {
+  const projects = useMemo(() => buildWords(names), [names]);
+  if (projects.length === 0) return null;
+  return (
+    <Box
+      role="list"
+      aria-label={ariaLabel}
+      sx={{
+        display: "flex",
+        gap: 2,
+        mb: 1.5,
+        pb: 0.5,
+        flex: "0 0 auto",
+        overflowX: "auto",
+      }}
+    >
+      {projects.map((p, i) => (
+        <Box
+          key={p.text.toLowerCase()}
+          role="listitem"
+          title={p.text}
+          sx={{ flex: "1 0 200px", display: "flex", minWidth: 0 }}
+        >
+          <StatCard
+            icon={<FolderIcon />}
+            label={p.text}
+            value={p.count}
+            accent={PROJECT_TILE_COLORS[i % PROJECT_TILE_COLORS.length]}
+          />
+        </Box>
+      ))}
+    </Box>
   );
 };
 
