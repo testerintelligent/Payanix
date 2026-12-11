@@ -652,16 +652,21 @@ app.get('/api/prism', async (req, res) => {
   res.json(records);
 });
 
-// Distinct presenter and mentor names already saved, for the form's autocomplete.
+// Distinct project, presenter and mentor names already saved, for the form's autocomplete.
 // Declared before /api/prism/:id so "names" is not treated as an id.
 app.get('/api/prism/names', async (req, res) => {
   const sortNames = (names) =>
     names.filter((n) => typeof n === 'string' && n.trim()).sort((a, b) => a.localeCompare(b));
-  const [presenterNames, mentorNames] = await Promise.all([
+  const [projectNames, presenterNames, mentorNames] = await Promise.all([
+    Prism.distinct('projectName'),
     Prism.distinct('presenterName'),
     Prism.distinct('mentorName'),
   ]);
-  res.json({ presenterNames: sortNames(presenterNames), mentorNames: sortNames(mentorNames) });
+  res.json({
+    projectNames: sortNames(projectNames),
+    presenterNames: sortNames(presenterNames),
+    mentorNames: sortNames(mentorNames),
+  });
 });
 
 // Picks the allowed PRISM fields from a request body and checks the ratings.
@@ -1776,17 +1781,21 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * @swagger
  * /api/prism/names:
  *   get:
- *     summary: Get the presenter and mentor names already saved
+ *     summary: Get the project, presenter and mentor names already saved
  *     description: Distinct, sorted names, used by the PRISM form's autocomplete.
  *     tags: [PRISM]
  *     responses:
  *       200:
- *         description: Presenter and mentor names
+ *         description: Project, presenter and mentor names
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
+ *                 projectNames:
+ *                   type: array
+ *                   items:
+ *                     type: string
  *                 presenterNames:
  *                   type: array
  *                   items:

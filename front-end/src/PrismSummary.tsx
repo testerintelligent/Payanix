@@ -179,7 +179,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
   const detailRows: [string, React.ReactNode][] = viewing
     ? [
         ["Session Date", formatSessionDate(viewing.sessionDate)],
-        ["Project Name", viewing.projectName || "-"],
+        ["Presenter Project Name", viewing.projectName || "-"],
         ["Presenter Name", viewing.presenterName],
         ["Mentor Name", viewing.mentorName],
         ["Activity Type", viewing.activityType],
@@ -198,7 +198,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
     exportToExcel(
       records.map((r) => ({
         "Session Date": formatSessionDate(r.sessionDate),
-        "Project Name": r.projectName || "",
+        "Presenter Project Name": r.projectName || "",
         "Presenter Name": r.presenterName,
         "Mentor Name": r.mentorName,
         "Activity Type": r.activityType,
@@ -277,7 +277,7 @@ const PrismSummary: React.FC<PrismSummaryProps> = ({ onEdit, readOnly = false })
               }}
             >
               <TableCell sx={{ fontWeight: 700 }}>Session Date</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Project Name</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Presenter Project Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Presenter Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Mentor Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Activity Type</TableCell>

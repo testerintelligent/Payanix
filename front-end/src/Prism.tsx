@@ -72,18 +72,22 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const [nameOptions, setNameOptions] = useState<{ presenterNames: string[]; mentorNames: string[] }>({
+  const [nameOptions, setNameOptions] = useState<
+    Record<"projectNames" | "presenterNames" | "mentorNames", string[]>
+  >({
+    projectNames: [],
     presenterNames: [],
     mentorNames: [],
   });
 
-  // Loads previously saved presenter/mentor names for autocomplete. Failures are
-  // ignored: the fields still accept free text.
+  // Loads previously saved project/presenter/mentor names for autocomplete.
+  // Failures are ignored: the fields still accept free text.
   const loadNameOptions = () =>
     axios
       .get(`${PRISM_API_URL}/names`)
       .then((res) =>
         setNameOptions({
+          projectNames: res.data?.projectNames ?? [],
           presenterNames: res.data?.presenterNames ?? [],
           mentorNames: res.data?.mentorNames ?? [],
         })
@@ -104,16 +108,26 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
       setForm((f) => ({ ...f, [field]: e.target.value }));
 
   // Free-text field that suggests names from the database as the user types.
-  const nameField = (field: "presenterName" | "mentorName", label: string, options: string[]) => (
+  // A searchable field also lists every saved option on click, with a dropdown
+  // arrow, and narrows the list as the user types.
+  const nameField = (
+    field: "projectName" | "presenterName" | "mentorName",
+    label: string,
+    options: string[],
+    searchable = false
+  ) => (
     <Autocomplete
       freeSolo
       autoHighlight
+      openOnFocus={searchable}
+      forcePopupIcon={searchable}
       options={options}
       inputValue={form[field]}
       onInputChange={(_, value) => setForm((f) => ({ ...f, [field]: value }))}
       filterOptions={(opts, { inputValue }) => {
         const q = inputValue.trim().toLowerCase();
-        return q ? opts.filter((o) => o.toLowerCase().includes(q)) : [];
+        if (!q) return searchable ? opts : [];
+        return opts.filter((o) => o.toLowerCase().includes(q));
       }}
       renderInput={(params) => <TextField {...params} label={label} size="small" required />}
     />
@@ -198,13 +212,7 @@ const Prism: React.FC<PrismProps> = ({ editingRecord, onEditDone }) => {
             onChange={handleChange("sessionDate")}
             InputLabelProps={{ shrink: true }}
           />
-          <TextField
-            label="Project Name"
-            size="small"
-            required
-            value={form.projectName}
-            onChange={handleChange("projectName")}
-          />
+          {nameField("projectName", "Presenter Project Name", nameOptions.projectNames, true)}
           {nameField("presenterName", "Presenter Name", nameOptions.presenterNames)}
           {nameField("mentorName", "Mentor Name", nameOptions.mentorNames)}
           <TextField

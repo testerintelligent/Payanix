@@ -105,16 +105,21 @@ const MockInterview: React.FC<MockInterviewProps> = ({ editingRecord, onEditDone
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
   // Free-text field that suggests names from the database as the user types.
-  const nameField = (field: NameKey, label: string, options: string[]) => (
+  // A searchable field also lists every saved option on click, with a dropdown
+  // arrow, and narrows the list as the user types.
+  const nameField = (field: NameKey, label: string, options: string[], searchable = false) => (
     <Autocomplete
       freeSolo
       autoHighlight
+      openOnFocus={searchable}
+      forcePopupIcon={searchable}
       options={options}
       inputValue={form[field]}
       onInputChange={(_, value) => setForm((f) => ({ ...f, [field]: value }))}
       filterOptions={(opts, { inputValue }) => {
         const q = inputValue.trim().toLowerCase();
-        return q ? opts.filter((o) => o.toLowerCase().includes(q)) : [];
+        if (!q) return searchable ? opts : [];
+        return opts.filter((o) => o.toLowerCase().includes(q));
       }}
       renderInput={(params) => <TextField {...params} label={label} size="small" required />}
     />
@@ -208,7 +213,7 @@ const MockInterview: React.FC<MockInterviewProps> = ({ editingRecord, onEditDone
             onChange={handleChange("interviewDate")}
             InputLabelProps={{ shrink: true }}
           />
-          {nameField("forProject", "For Project", nameOptions.projectNames)}
+          {nameField("forProject", "For Project", nameOptions.projectNames, true)}
           {nameField("interviewerName", "Interviewer Name", nameOptions.interviewerNames)}
           {nameField("candidateName", "Candidate Name", nameOptions.candidateNames)}
           {selectField("interviewStream", "Interview Stream", interviewStreams)}
