@@ -1056,7 +1056,7 @@ function App() {
                         fontSize: "1.5rem",
                       }}
                     >
-                      Project On Boarding
+                      ROOTS
                     </Typography>
                     <Typography
                       variant="body2"
@@ -1267,7 +1267,7 @@ function App() {
               variant="h6"
               sx={{ color: "#6846C6", fontWeight: 700, mt: 2 }}
             >
-              Project On Boarding
+              ROOTS
             </Typography>
           )}
           {canAccess("agal") && showMockInterview && (

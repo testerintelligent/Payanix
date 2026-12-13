@@ -30,7 +30,7 @@ export type TileKey = "hiring" | "training" | "onboarding" | "prism" | "agal";
 export const TILES: { key: TileKey; label: string }[] = [
   { key: "hiring", label: "Hiring" },
   { key: "training", label: "Training" },
-  { key: "onboarding", label: "Project On Boarding" },
+  { key: "onboarding", label: "ROOTS" },
   { key: "prism", label: "PRISM" },
   { key: "agal", label: "Agal" },
 ];
