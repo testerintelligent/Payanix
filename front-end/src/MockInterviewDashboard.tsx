@@ -8,11 +8,12 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import { MultiSeriesTrendChart, ProjectCountTiles, StatCard } from "./ExecutiveDashboard";
 import { MOCK_INTERVIEW_API_URL, MockInterviewRecord } from "./mockInterviewShared";
 
-// Interview dates are stored as midnight UTC, so the first 10 characters of the
-// ISO string are the calendar date the entry belongs to.
-const dayKey = (value: string) => {
+// Interview dates are stored as midnight UTC, so the first 7 characters of the
+// ISO string are the calendar month ("YYYY-MM") the entry belongs to. The chart
+// renders "YYYY-MM" categories as "Mon YYYY".
+const monthKey = (value: string) => {
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 7);
 };
 
 // Executive Dashboard for the Agal tile (Mock Interview Feedback).
@@ -37,11 +38,11 @@ const MockInterviewDashboard: React.FC = () => {
     [records]
   );
 
-  // Number of mock interviews per interview date, oldest first.
+  // Number of mock interviews per interview month, oldest first.
   const trend = useMemo(() => {
     const counts = new Map<string, number>();
     records.forEach((r) => {
-      const key = r.interviewDate ? dayKey(r.interviewDate) : null;
+      const key = r.interviewDate ? monthKey(r.interviewDate) : null;
       if (key) counts.set(key, (counts.get(key) || 0) + 1);
     });
     const categories = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b));
@@ -129,7 +130,7 @@ const MockInterviewDashboard: React.FC = () => {
           </Typography>
         </Box>
         <Typography variant="body2" sx={{ color: "#6b7280", mb: 1, flex: "0 0 auto" }}>
-          Number of mock interviews recorded for each interview date
+          Number of mock interviews recorded each month
         </Typography>
         <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>
           <MultiSeriesTrendChart
@@ -137,7 +138,7 @@ const MockInterviewDashboard: React.FC = () => {
             series={trend.series}
             emptyMessage="No mock interviews yet."
             showDataLabels
-            ariaLabel="Line chart of the number of mock interviews per interview date"
+            ariaLabel="Line chart of the number of mock interviews per month"
           />
         </Box>
       </Paper>
