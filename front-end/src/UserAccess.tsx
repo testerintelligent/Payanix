@@ -36,6 +36,16 @@ const ROLE_COLORS: Record<Role, { fg: string; bg: string }> = {
   User: { fg: "#6846C6", bg: "#F0EBFB" },
 };
 
+// Order the tiles are listed in the Tile Access column.
+const TILE_DISPLAY_ORDER: TileKey[] = ["prism", "agal", "hiring", "training", "onboarding"];
+const DISPLAY_TILES = TILE_DISPLAY_ORDER.map((key) => TILES.find((t) => t.key === key)!);
+
+// Role column hugs its dropdown and the padding between Role and Tile Access is halved.
+const ROLE_CELL_SX = { width: "1%", pr: 0.625 };
+const TILE_CELL_SX = { pl: 0.625 };
+// Shifts the Registered On text 30% of its column width towards Actions.
+const REGISTERED_SHIFT_SX = { pl: "30%" };
+
 interface RegisteredUser {
   _id: string;
   email: string;
@@ -183,9 +193,11 @@ const UserAccess: React.FC = () => {
             <TableRow>
               <TableCell sx={{ fontWeight: 700, width: 50 }}>S.No</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Email ID</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Tile Access</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Registered On</TableCell>
+              <TableCell sx={{ fontWeight: 700, ...ROLE_CELL_SX }}>Role</TableCell>
+              <TableCell sx={{ fontWeight: 700, ...TILE_CELL_SX }}>Tile Access</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>
+                <Box sx={REGISTERED_SHIFT_SX}>Registered On</Box>
+              </TableCell>
               <TableCell sx={{ fontWeight: 700 }} align="center">
                 Actions
               </TableCell>
@@ -209,7 +221,7 @@ const UserAccess: React.FC = () => {
                 <TableRow key={u._id} hover>
                   <TableCell>{i + 1}</TableCell>
                   <TableCell>{u.email}</TableCell>
-                  <TableCell>
+                  <TableCell sx={ROLE_CELL_SX}>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                       <Select
                         size="small"
@@ -239,7 +251,7 @@ const UserAccess: React.FC = () => {
                       )}
                     </Box>
                   </TableCell>
-                  <TableCell>
+                  <TableCell sx={TILE_CELL_SX}>
                     <Tooltip
                       title={
                         u.role === "Admin"
@@ -251,7 +263,7 @@ const UserAccess: React.FC = () => {
                       placement="top-start"
                     >
                       <Box sx={{ display: "flex", flexWrap: "nowrap", columnGap: 1.25 }}>
-                        {TILES.map((t) => (
+                        {DISPLAY_TILES.map((t) => (
                           <FormControlLabel
                             key={t.key}
                             label={t.label}
@@ -275,7 +287,9 @@ const UserAccess: React.FC = () => {
                       </Box>
                     </Tooltip>
                   </TableCell>
-                  <TableCell>{formatDate(u.createdAt)}</TableCell>
+                  <TableCell>
+                    <Box sx={REGISTERED_SHIFT_SX}>{formatDate(u.createdAt)}</Box>
+                  </TableCell>
                   <TableCell align="center">
                     <Tooltip title="Delete user">
                       <span>
