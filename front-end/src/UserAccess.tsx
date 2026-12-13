@@ -150,22 +150,33 @@ const UserAccess: React.FC = () => {
 
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700, mb: 2 }}>
+      <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700, mb: 2, fontSize: "1rem" }}>
         User Access
       </Typography>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert severity="error" sx={{ mb: 2, fontSize: "0.7rem" }}>
           {error}
         </Alert>
       )}
 
-      <TableContainer component={Paper} sx={{ borderRadius: 3, border: "1px solid #E7E3F1" }}>
+      <TableContainer
+        component={Paper}
+        sx={{
+          borderRadius: 3,
+          border: "1px solid #E7E3F1",
+          // Vertical scroll inside the table; the header row stays pinned.
+          maxHeight: "calc(100vh - 220px)",
+          overflowY: "auto",
+        }}
+      >
         <Table
           size="small"
+          stickyHeader
           sx={{
             // Keep each user on a single line: no wrapping, compact padding.
-            "& .MuiTableCell-root": { whiteSpace: "nowrap", px: 1.25 },
+            "& .MuiTableCell-root": { whiteSpace: "nowrap", px: 1.25, fontSize: "0.7rem" },
+            "& .MuiTableHead-root .MuiTableCell-root": { bgcolor: "#fff" },
           }}
         >
           <TableHead>
@@ -209,6 +220,7 @@ const UserAccess: React.FC = () => {
                         sx={{
                           minWidth: 110,
                           fontWeight: 600,
+                          fontSize: "0.8rem",
                           "& .MuiSelect-select": { py: 0.5 },
                           color: ROLE_COLORS[u.role].fg,
                           bgcolor: ROLE_COLORS[u.role].bg,
@@ -247,7 +259,7 @@ const UserAccess: React.FC = () => {
                             sx={{
                               m: 0,
                               whiteSpace: "nowrap",
-                              "& .MuiFormControlLabel-label": { fontSize: "0.85rem" },
+                              "& .MuiFormControlLabel-label": { fontSize: "0.68rem" },
                             }}
                             control={
                               <Checkbox
