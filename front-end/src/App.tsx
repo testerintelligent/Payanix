@@ -94,7 +94,20 @@ export interface Training {
   trainingType: string;
   percentCompleted?: number;
   projectName: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+// "Created on" falls back to the Mongo ObjectId timestamp for records saved
+// before createdAt/updatedAt were tracked.
+const trainingCreatedOn = (t: Training) =>
+  t.createdAt ??
+  (t._id && /^[0-9a-f]{24}$/i.test(t._id)
+    ? new Date(parseInt(t._id.slice(0, 8), 16) * 1000).toISOString()
+    : undefined);
+
+const formatDateCell = (value?: string) =>
+  value ? new Date(value).toLocaleDateString() : "-";
 
 const statusOptions = ["Completed", "In Progress", "Not Started"];
 const trainingTypeOptions = ["Udemy", "Coursera", "Classroom", "Virtual"];
@@ -284,6 +297,8 @@ function App() {
     status: "",
     percentCompleted: "",
     projectName: "",
+    createdOn: "",
+    updatedOn: "",
   });
 
   const fetchTrainings = async () => {
@@ -387,7 +402,11 @@ function App() {
       (!filters.status || t.status === filters.status) &&
       (!filters.percentCompleted ||
         String(t.percentCompleted ?? "").includes(filters.percentCompleted)) &&
-      (!filters.projectName || t.projectName === filters.projectName)
+      (!filters.projectName || t.projectName === filters.projectName) &&
+      (!filters.createdOn ||
+        (trainingCreatedOn(t) ?? "").slice(0, 10) === filters.createdOn) &&
+      (!filters.updatedOn ||
+        (t.updatedAt ?? "").slice(0, 10) === filters.updatedOn)
     );
   });
 
@@ -1484,6 +1503,32 @@ function App() {
                       </TableCell>
                       <TableCell
                         sx={{
+                          width: "12.52%",
+                          backgroundColor: "#6846C6",
+                          color: "#fff",
+                          fontWeight: "bold",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        Created on
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          width: "12.52%",
+                          backgroundColor: "#6846C6",
+                          color: "#fff",
+                          fontWeight: "bold",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        Updated on
+                      </TableCell>
+                      <TableCell
+                        sx={{
                           width: "5.46%",
                           backgroundColor: "#6846C6",
                           color: "#fff",
@@ -1745,6 +1790,38 @@ function App() {
                           fullWidth
                         />
                       </TableCell>
+                      <TableCell sx={{ backgroundColor: "#FBFAFE" }}>
+                        <TextField
+                          size="small"
+                          type="date"
+                          variant="outlined"
+                          value={filters.createdOn}
+                          onChange={(e) =>
+                            setFilters((f) => ({
+                              ...f,
+                              createdOn: e.target.value,
+                            }))
+                          }
+                          fullWidth
+                          InputLabelProps={{ shrink: true }}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ backgroundColor: "#FBFAFE" }}>
+                        <TextField
+                          size="small"
+                          type="date"
+                          variant="outlined"
+                          value={filters.updatedOn}
+                          onChange={(e) =>
+                            setFilters((f) => ({
+                              ...f,
+                              updatedOn: e.target.value,
+                            }))
+                          }
+                          fullWidth
+                          InputLabelProps={{ shrink: true }}
+                        />
+                      </TableCell>
                       <TableCell sx={{ backgroundColor: "#FBFAFE" }} />
                     </TableRow>
                   </TableHead>
@@ -1800,6 +1877,12 @@ function App() {
                           {typeof t.percentCompleted === "number"
                             ? `${t.percentCompleted}%`
                             : ""}
+                        </TableCell>
+                        <TableCell sx={{ width: "12.52%", padding: "0 8px" }}>
+                          {formatDateCell(trainingCreatedOn(t))}
+                        </TableCell>
+                        <TableCell sx={{ width: "12.52%", padding: "0 8px" }}>
+                          {formatDateCell(t.updatedAt)}
                         </TableCell>
                         <TableCell
                           align="right"

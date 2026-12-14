@@ -65,7 +65,7 @@ const trainingSchema = new mongoose.Schema({
   trainingType: { type: String, enum: ['Udemy', 'Coursera', 'Classroom', 'Virtual'], required: true },
   percentCompleted: { type: Number, min: 0, max: 100, default: 0 },
   projectName: { type: String, enum: process.env.PROJECT_NAMES ? process.env.PROJECT_NAMES.split(',') : ['ABC', 'CDE', 'EFG','HIJ','KLM'], required: true },
-});
+}, { timestamps: true }); // createdAt = "Created on", updatedAt = "Updated on"
 const Training = mongoose.model('Training', trainingSchema);
 
 // Candidate Assessment Schema (stored in the recruitment database)
@@ -461,6 +461,13 @@ app.post('/api/register', async (req, res) => {
 });
 
 // CRUD Endpoints
+// Builds a training document from a request body. createdAt/updatedAt are
+// managed by Mongoose timestamps, so client-supplied values are dropped.
+const trainingPayload = (body) => {
+  const { createdAt, updatedAt, _id, __v, ...rest } = body;
+  return { ...rest, startDate: new Date(body.startDate), endDate: new Date(body.endDate) };
+};
+
 app.get('/api/trainings', async (req, res) => {
   const trainings = await Training.find();
   res.json(trainings);
@@ -470,7 +477,7 @@ app.post('/api/trainings', async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
-  const data = { ...req.body, startDate: new Date(req.body.startDate), endDate: new Date(req.body.endDate) };
+  const data = trainingPayload(req.body);
   const training = new Training(data);
   await training.save();
   res.status(201).json(training);
@@ -485,7 +492,7 @@ app.put('/api/trainings/:id', async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
-  const data = { ...req.body, startDate: new Date(req.body.startDate), endDate: new Date(req.body.endDate) };
+  const data = trainingPayload(req.body);
   const training = await Training.findByIdAndUpdate(req.params.id, data, { new: true });
   res.json(training);
 });
@@ -496,7 +503,7 @@ app.put('/api/trainings/employee/:empId', async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
-  const data = { ...req.body, startDate: new Date(req.body.startDate), endDate: new Date(req.body.endDate) };
+  const data = trainingPayload(req.body);
   const training = await Training.findOneAndUpdate({ empId: req.params.empId }, data, { new: true });
   if (!training) {
     return res.status(404).json({ error: 'No training record found for the given empId.' });
