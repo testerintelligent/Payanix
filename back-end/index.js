@@ -747,7 +747,7 @@ const MOCK_INTERVIEW_STREAMS = [
 ];
 const MOCK_INTERVIEW_SUB_STREAMS = [
   'GW - PC', 'GW - BC', 'GW - CC', 'GW - Digital', 'GW - Integration', 'Selenium', 'Java', 'TestCafe',
-  'Playwright-TypeScript', 'Playwright-C#', 'API Testing',
+  'Playwright-TypeScript', 'Playwright-C#', 'Testing', 'API',
 ];
 const MOCK_INTERVIEW_RATINGS = ['Good', 'Needs Improvement'];
 const mockInterviewSchema = new mongoose.Schema({
@@ -1686,7 +1686,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *           default: []
  *           items:
  *             type: string
- *             enum: [GW - PC, GW - BC, GW - CC, GW - Digital, GW - Integration, Selenium, Java, TestCafe, Playwright-TypeScript, Playwright-C#, API Testing]
+ *             enum: [GW - PC, GW - BC, GW - CC, GW - Digital, GW - Integration, Selenium, Java, TestCafe, Playwright-TypeScript, Playwright-C#, API Testing, Testing, API]
  *         communicationSkills:
  *           type: string
  *           enum: [Good, Needs Improvement]

@@ -23,7 +23,8 @@ export const subStreamOptions = [
   "TestCafe",
   "Playwright-TypeScript",
   "Playwright-C#",
-  "API Testing",
+  "Testing",
+  "API",
 ];
 
 export const assessmentOptions = ["Good", "Needs Improvement"];
