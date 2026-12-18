@@ -181,7 +181,7 @@ const USER_ROLES = ['Admin', 'Manager', 'User'];
 const TILE_KEYS = ['hiring', 'training', 'onboarding', 'prism', 'agal'];
 const LEGACY_USER_TILES = ['hiring', 'training', 'prism'];
 // Tiles a newly signed-up user gets by default.
-const NEW_USER_TILES = ['prism'];
+const NEW_USER_TILES = ['prism', 'agal'];
 const registeredUserSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -439,7 +439,7 @@ app.post('/api/register', async (req, res) => {
     }
     const passwordHash = await hashPassword(String(password));
     // Sign-up always creates a "User"; any role sent by the client is ignored.
-    // New users start with only the PRISM tile so they can enter PRISM data;
+    // New users start with the PRISM and Agal tiles so they can enter that data;
     // an admin grants further tiles from the User Access page.
     const user = await RegisteredUser.create({
       email: normalizedEmail,
@@ -1085,7 +1085,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/register:
  *   post:
  *     summary: Sign up a new user
- *     description: Creates a user in the "registeredUser" collection with role "User" (any role in the request is ignored) and access to the PRISM tile only; an admin can grant more tiles from the User Access page. The password is stored as a salted scrypt hash.
+ *     description: Creates a user in the "registeredUser" collection with role "User" (any role in the request is ignored) and access to the PRISM and Agal tiles only; an admin can grant more tiles from the User Access page. The password is stored as a salted scrypt hash.
  *     tags: [Auth]
  *     security: []
  *     requestBody:
