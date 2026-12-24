@@ -17,6 +17,9 @@ COPY . .
 # So to bake in the dev config, copy .env.development over .env.production.local,
 # which is CRA's highest-priority env file and overrides .env.production.
 ARG BUILD_ENV=production
+# Production host, expanded into REACT_APP_API_BASE_URL by .env.production.
+ARG PROD_HOST=localhost
+ENV PROD_HOST=$PROD_HOST
 RUN if [ "$BUILD_ENV" = "development" ]; then cp .env.development .env.production; fi
 
 #build the react app

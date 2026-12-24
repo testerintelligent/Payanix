@@ -13,7 +13,23 @@ pipeline {
         )
     }
 
+    // PROD_HOST (the production server's IP/hostname) is not stored in the repo.
+    // Define it in Jenkins: Manage Jenkins > System > Global properties > Environment variables.
+
     stages {
+        stage('Check Configuration') {
+            when {
+                expression { params.ENVIRONMENT in ['prod', 'newman-prod'] }
+            }
+            steps {
+                script {
+                    if (!env.PROD_HOST?.trim()) {
+                        error 'PROD_HOST is not set. Add it as a Jenkins global environment variable.'
+                    }
+                }
+            }
+        }
+
         stage('Clone Repository') {
             steps {
                 git branch: 'main', url: "${env.GIT_REPO_URL}"
@@ -59,7 +75,7 @@ pipeline {
             }
             steps {
                 script {
-                    def url = params.ENVIRONMENT == 'dev' ? '127.0.0.1:8002' : '10.192.190.158:8002'
+                    def url = params.ENVIRONMENT == 'dev' ? '127.0.0.1:8002' : "${env.PROD_HOST}:8002"
                     echo "Traning Application is running at ${url}"
                 }
             }

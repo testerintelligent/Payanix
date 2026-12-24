@@ -4,6 +4,8 @@
         context: ./back-end
       environment:
         - NODE_ENV=${NODE_ENV:-production}
+        # Host used for the Swagger server URL; PROD_HOST is provided by Jenkins.
+        - REACT_APP_API_BASE_URL=http://${PROD_HOST:-localhost}
       ports:
         - "5002:5002"
       networks:
@@ -17,6 +19,7 @@
         context: ./front-end
         args:
           BUILD_ENV: ${NODE_ENV:-production}
+          PROD_HOST: ${PROD_HOST:-localhost}
       ports:
         - "8002:80"
       networks:
@@ -56,6 +59,8 @@
         - Payanix-${NEWMAN_ENV:-Local}.postman_environment.json
         - -n
         - "1"
+        - --env-var
+        - PROD_HOST=${PROD_HOST:-localhost}
       profiles:
         - test
       depends_on:
