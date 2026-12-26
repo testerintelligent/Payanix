@@ -82,9 +82,13 @@ export const Sparkline: React.FC<{ data: number[]; color?: string; ariaLabel?: s
   );
 };
 
+// Every PRISM session and mock interview is counted as 30 minutes.
+export const HOURS_PER_SESSION = 0.5;
+
 const PROJECT_TILE_COLORS = ["#6846C6", "#4299e1", "#887bab", "#00838f", "#8e44ad", "#2d2540"];
 
-// One tile per project with how many records it has, most first. Names are
+// One tile per project with how many records it has and the total hours spent
+// on them, most records first. Names are
 // grouped case-insensitively and blank names are skipped. The row scrolls
 // sideways when there are more tiles than fit, so it never pushes the chart down.
 export const ProjectCountTiles: React.FC<{
@@ -111,12 +115,13 @@ export const ProjectCountTiles: React.FC<{
           key={p.text.toLowerCase()}
           role="listitem"
           title={p.text}
-          sx={{ flex: "1 0 200px", display: "flex", minWidth: 0 }}
+          sx={{ flex: "1 0 300px", display: "flex", minWidth: 0 }}
         >
           <StatCard
             icon={<FolderIcon />}
             label={p.text}
             value={p.count}
+            detail={`Hours Spent: ${p.count * HOURS_PER_SESSION}`}
             accent={PROJECT_TILE_COLORS[i % PROJECT_TILE_COLORS.length]}
           />
         </Box>
@@ -130,12 +135,15 @@ export const StatCard: React.FC<{
   label: string;
   value: number;
   accent: string;
+  // Optional extra text on the same line as the label.
+  detail?: string;
   trend?: CardTrend;
-}> = ({ icon, label, value, accent, trend }) => (
+}> = ({ icon, label, value, accent, detail, trend }) => (
   <Paper
     elevation={0}
     sx={{
       flex: "1 1 240px",
+      minWidth: 0,
       p: 1.75,
       borderRadius: 3,
       border: "1px solid #E7E3F1",
@@ -145,16 +153,31 @@ export const StatCard: React.FC<{
   >
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
       <Avatar sx={{ bgcolor: accent, width: 40, height: 40 }}>{icon}</Avatar>
-      <Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography
           variant="h4"
           sx={{ fontWeight: 800, color: "#2d2540", lineHeight: 1.1 }}
         >
           {value}
         </Typography>
-        <Typography variant="body2" sx={{ color: "#6b7280", fontWeight: 600 }}>
-          {label}
-        </Typography>
+        {/* A long label ends in "…" so the detail always stays on its line. */}
+        <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+          <Typography
+            variant="body2"
+            noWrap={Boolean(detail)}
+            sx={{ color: "#6b7280", fontWeight: 600, minWidth: 0 }}
+          >
+            {label}
+          </Typography>
+          {detail && (
+            <Typography
+              variant="body2"
+              sx={{ color: "#2d2540", fontWeight: 700, whiteSpace: "nowrap", flex: "0 0 auto" }}
+            >
+              {detail}
+            </Typography>
+          )}
+        </Box>
       </Box>
     </Box>
 

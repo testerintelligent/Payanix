@@ -6,6 +6,7 @@ import {
   Box,
   Divider,
   LinearProgress,
+  MenuItem,
   Paper,
   TextField,
   Typography,
@@ -13,13 +14,16 @@ import {
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import TrendingFlatIcon from "@mui/icons-material/TrendingFlat";
-import { Sparkline } from "./ExecutiveDashboard";
+import { HOURS_PER_SESSION, Sparkline } from "./ExecutiveDashboard";
 import {
   MOCK_INTERVIEW_API_URL,
   MockInterviewRecord,
   assessmentFields,
   formatInterviewDate,
 } from "./mockInterviewShared";
+import { buildWords } from "./WordCloud";
+
+const ALL_PROJECTS = "";
 
 // Mock interview assessments are Good / Needs Improvement rather than numbers,
 // so an interview's score is the number of assessments rated "Good".
@@ -96,7 +100,10 @@ const Metric: React.FC<{ label: string; value: React.ReactNode }> = ({ label, va
     <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#2d2540", lineHeight: 1.2 }}>
       {value}
     </Typography>
-    <Typography variant="caption" sx={{ color: "#6b7280", fontWeight: 600 }}>
+    <Typography
+      variant="caption"
+      sx={{ color: "#6b7280", fontWeight: 600, whiteSpace: "nowrap" }}
+    >
       {label}
     </Typography>
   </Box>
@@ -185,6 +192,7 @@ const CandidateCard: React.FC<{ perf: CandidatePerformance }> = ({ perf }) => {
       <Divider />
 
       <Box sx={{ display: "flex", alignItems: "center" }}>
+        <Metric label="Hours Spent" value={perf.interviews * HOURS_PER_SESSION} />
         <Metric label="Latest" value={perf.latest ?? "-"} />
         <Metric label="Best" value={perf.best ?? "-"} />
         <Metric
@@ -222,6 +230,7 @@ const MockInterviewPerformance: React.FC = () => {
   const [records, setRecords] = useState<MockInterviewRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [project, setProject] = useState<string>(ALL_PROJECTS);
 
   useEffect(() => {
     axios
@@ -230,13 +239,30 @@ const MockInterviewPerformance: React.FC = () => {
       .catch(() => setError("Could not load mock interview records."));
   }, []);
 
+  // Distinct project names, grouped case-insensitively, A to Z.
+  const projectOptions = useMemo(
+    () =>
+      buildWords(records.map((r) => r.forProject))
+        .map((w) => w.text)
+        .sort((a, b) => a.localeCompare(b)),
+    [records]
+  );
+
+  // Filtered before scoring, so every figure on a card covers only the selected project.
+  const projectRecords = useMemo(() => {
+    const key = project.toLowerCase();
+    return project
+      ? records.filter((r) => (r.forProject || "").trim().toLowerCase() === key)
+      : records;
+  }, [records, project]);
+
   // Highest average first; candidates with no assessed interview go last.
   const performance = useMemo(
     () =>
-      buildPerformance(records).sort(
+      buildPerformance(projectRecords).sort(
         (a, b) => (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name)
       ),
-    [records]
+    [projectRecords]
   );
 
   const visible = useMemo(() => {
@@ -271,13 +297,39 @@ const MockInterviewPerformance: React.FC = () => {
             interviews, highest average first
           </Typography>
         </Box>
-        <TextField
-          size="small"
-          label="Search candidate"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          sx={{ width: { xs: "100%", sm: 260 } }}
-        />
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 1.5,
+            width: { xs: "100%", sm: "auto" },
+          }}
+        >
+          <TextField
+            select
+            size="small"
+            label="Project Name"
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+            sx={{ width: { xs: "100%", sm: 220 } }}
+            SelectProps={{ displayEmpty: true }}
+            InputLabelProps={{ shrink: true }}
+          >
+            <MenuItem value={ALL_PROJECTS}>All projects</MenuItem>
+            {projectOptions.map((name) => (
+              <MenuItem key={name.toLowerCase()} value={name}>
+                {name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            size="small"
+            label="Search candidate"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ width: { xs: "100%", sm: 260 } }}
+          />
+        </Box>
       </Box>
 
       {error && (
@@ -289,7 +341,7 @@ const MockInterviewPerformance: React.FC = () => {
       {visible.length === 0 ? (
         <Box sx={{ py: 4, textAlign: "center", color: "#94a3b8" }}>
           <Typography variant="body1">
-            {performance.length === 0 ? "No mock interviews yet." : "No candidate matches your search."}
+            {records.length === 0 ? "No mock interviews yet." : "No candidate matches your filters."}
           </Typography>
         </Box>
       ) : (

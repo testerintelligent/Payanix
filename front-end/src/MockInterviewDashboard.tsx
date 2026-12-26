@@ -2,10 +2,16 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { Alert, Box, Paper, Typography } from "@mui/material";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
-import { MultiSeriesTrendChart, ProjectCountTiles, StatCard } from "./ExecutiveDashboard";
+import {
+  HOURS_PER_SESSION,
+  MultiSeriesTrendChart,
+  ProjectCountTiles,
+  StatCard,
+} from "./ExecutiveDashboard";
 import { MOCK_INTERVIEW_API_URL, MockInterviewRecord } from "./mockInterviewShared";
 
 // Interview dates are stored as midnight UTC, so the first 7 characters of the
@@ -73,7 +79,7 @@ const MockInterviewDashboard: React.FC = () => {
     >
       <Box sx={{ width: "100%", mt: 0, mb: 0.5, flex: "0 0 auto" }}>
         <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700 }}>
-          Executive Agal Dashboard
+          AGAL Dashboard
         </Typography>
       </Box>
 
@@ -91,6 +97,12 @@ const MockInterviewDashboard: React.FC = () => {
           label="Total Mock Interviews"
           value={records.length}
           accent="#6846C6"
+        />
+        <StatCard
+          icon={<AccessTimeIcon />}
+          label="Total Hours Spent"
+          value={records.length * HOURS_PER_SESSION}
+          accent="#00838f"
         />
         <StatCard
           icon={<CheckCircleIcon />}

@@ -1,47 +1,35 @@
-# Employee Training Data Management (MERN Stack)
+# Payanix
 
-This project is a full-stack MERN (MongoDB, Express, React, Node.js) web application for managing and displaying employee training data. It provides CRUD operations for employee training records and features a modern, responsive UI built with React and TypeScript.
+Web application for training, hiring, PRISM and Agal (mock interview) records.
 
-## Project Structure
-- `/client` - React + TypeScript frontend
-- `/` (root) - Node.js + Express backend
+- `front-end` - React + TypeScript app
+- `back-end` - Node.js + Express API, with MongoDB
+- `collections` - Postman collection, run with Newman
 
-## Getting Started
+## Run locally
 
-### Backend
-1. Install dependencies:
-   ```sh
-   npm install
-   ```
-2. Create a `.env` file in the root with your MongoDB connection string:
-   ```env
-   MONGODB_URI=your_mongodb_connection_string
-   PORT=5000
-   ```
-3. Start the backend server:
-   ```sh
-   npm run start
-   ```
+Needs Node.js 20.19 or later and MongoDB on `localhost:27017`.
 
-### Frontend
-1. Navigate to the `client` folder:
-   ```sh
-   cd client
-   ```
-2. Install dependencies:
-   ```sh
-   npm install
-   ```
-3. Start the frontend development server:
-   ```sh
-   npm start
-   ```
+```sh
+cd back-end && npm install && npm run dev     # API on http://localhost:5002
+cd front-end && npm install && npm start      # app on http://localhost:3000
+```
 
-## Features
-- Add, view, update, and delete employee training records
-- Responsive, modern UI
-- RESTful API
+API documentation: http://localhost:5002/api-docs
 
----
+## Run with Docker
 
-Replace `your_mongodb_connection_string` with your actual MongoDB URI.
+```sh
+DEMO_LOGIN_PASSWORD='a-strong-password' docker compose up --build -d
+```
+
+The app is then on port 8002 and the API on port 5002. `DEMO_LOGIN_PASSWORD` sets the
+password of the demo Admin account; always set it on a server.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| User | Enter data in the granted tiles; see word clouds of their own feedback |
+| Manager | The same, and view all records of the granted tiles |
+| Admin | Everything, including editing and deleting records and User Access |

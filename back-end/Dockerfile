@@ -1,28 +1,19 @@
-#use the offical node.js image
-FROM node:18
+FROM node:24
 
-#set the working directory in the container
 WORKDIR /usr/src/app
 
-#install dependencies
-COPY package.json ./
-RUN npm install
+# Install exactly the versions in package-lock.json
+COPY package*.json ./
+RUN npm ci --omit=dev
 
-# Build the application
-# RUN npm run build
-
-#Copy the rest of the application code
 COPY . .
 
-#Expose the backend port
 EXPOSE 5002
 
-# Default if the container is run standalone without an env var passed in.
-# docker-compose overrides this via the `environment:` block (which in turn
-# is fed by the Jenkins ENVIRONMENT parameter).
+# Default for a standalone container; docker-compose sets NODE_ENV itself.
 ENV NODE_ENV=production
 
-# Run node directly (not `npm start`) so the container's NODE_ENV is respected.
-# `npm start` hardcodes NODE_ENV=production in package.json and would silently
-# override whatever was passed in.
-CMD ["npm", "start"]
+USER node
+
+# Not "npm start": that script always sets NODE_ENV=production.
+CMD ["node", "index.js"]

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import {
   Container,
@@ -130,7 +130,8 @@ function App() {
   // "Manager" can enter data in every form entry page and view (but not edit/delete)
   // the data on every other page except User Access.
   // "User" can only open the form entry pages (Add Training, Candidate Assessment,
-  // PRISM Entry) of the tiles granted on the User Access page.
+  // PRISM Entry) of the tiles granted on the User Access page, plus the PRISM and
+  // Agal Ghilly pages limited to the word cloud of their own feedback.
   const isAdmin = userRole === "Admin";
   const isManager = userRole === "Manager";
   const canViewSummaries = isAdmin || isManager;
@@ -230,14 +231,24 @@ function App() {
   const [trainingLabelRowRef, trainingLabelRowHeight] =
     useElementHeight<HTMLTableRowElement>();
 
-  const fetchCandidates = async () => {
-    const res = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/candidates`);
+  // Full candidate records are for Admins and Managers with the Hiring tile. The
+  // Add Training form only needs employee IDs and names for its EMP ID lookup.
+  const canViewCandidates = isAuthenticated && canViewSummaries && canAccess("hiring");
+  const canLookUpEmployees = isAuthenticated && canAccess("training");
+  const fetchCandidates = useCallback(async () => {
+    if (!canViewCandidates && !canLookUpEmployees) {
+      setCandidates([]);
+      return;
+    }
+    const path = canViewCandidates ? "/api/candidates" : "/api/candidates/employees";
+    const res = await axios.get(`${process.env.REACT_APP_API_BASE_URL}${path}`);
     setCandidates(res.data);
-  };
+  }, [canViewCandidates, canLookUpEmployees]);
 
+  // Runs again after login and logout, so nothing stays loaded for the next user.
   useEffect(() => {
     fetchCandidates();
-  }, []);
+  }, [fetchCandidates]);
 
   const handleCandidateSaved = (candidate: Candidate, isNewRecord: boolean) => {
     setDraftCandidate(candidate);
@@ -301,14 +312,19 @@ function App() {
     updatedOn: "",
   });
 
-  const fetchTrainings = async () => {
+  const canViewTrainings = isAuthenticated && canViewSummaries && canAccess("training");
+  const fetchTrainings = useCallback(async () => {
+    if (!canViewTrainings) {
+      setTrainings([]);
+      return;
+    }
     const res = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/api/trainings`);
     setTrainings(res.data);
-  };
+  }, [canViewTrainings]);
 
   useEffect(() => {
     fetchTrainings();
-  }, []);
+  }, [fetchTrainings]);
 
   const handleOpen = (training?: Training) => {
     fetchCandidates();
@@ -677,7 +693,7 @@ function App() {
     {
       key: "prismPerformance",
       adminOnly: true,
-      label: "Performance",
+      label: "PRISM Performance",
       icon: <LeaderboardIcon />,
       active: showPrismPerformance,
       section: "prism" as const,
@@ -688,8 +704,8 @@ function App() {
       },
     },
     {
+      // Open to every role: a "User" sees only their own word cloud there.
       key: "prismGhilly",
-      adminOnly: true,
       label: "Ghilly",
       icon: <CloudIcon />,
       active: showPrismGhilly,
@@ -742,7 +758,7 @@ function App() {
     {
       key: "mockInterviewPerformance",
       adminOnly: true,
-      label: "Performance",
+      label: "AGAL Performance",
       icon: <LeaderboardIcon />,
       active: showMockInterviewPerformance,
       section: "agal" as const,
@@ -753,8 +769,8 @@ function App() {
       },
     },
     {
+      // Open to every role: a "User" sees only their own word cloud there.
       key: "mockInterviewGhilly",
-      adminOnly: true,
       label: "Ghilly",
       icon: <CloudIcon />,
       active: showMockInterviewGhilly,
@@ -1278,7 +1294,7 @@ function App() {
           )}
           {canViewSummaries && canAccess("prism") && showPrismDashboard && <PrismDashboard />}
           {canViewSummaries && canAccess("prism") && showPrismPerformance && <PrismPerformance />}
-          {canViewSummaries && canAccess("prism") && showPrismGhilly && <PrismGhilly />}
+          {canAccess("prism") && showPrismGhilly && <PrismGhilly ownOnly={!canViewSummaries} />}
           {isAdmin && showUserAccess && <UserAccess />}
           {isAdmin && showLiveUsers && <LiveUsers />}
           {canAccess("onboarding") && showOnboarding && (
@@ -1315,7 +1331,9 @@ function App() {
           {canViewSummaries && canAccess("agal") && showMockInterviewPerformance && (
             <MockInterviewPerformance />
           )}
-          {canViewSummaries && canAccess("agal") && showMockInterviewGhilly && <MockInterviewGhilly />}
+          {canAccess("agal") && showMockInterviewGhilly && (
+            <MockInterviewGhilly ownOnly={!canViewSummaries} />
+          )}
           {canViewSummaries && canAccess("training") && showTable && (
             <>
               <Box

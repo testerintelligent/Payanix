@@ -207,7 +207,7 @@ const MockInterviewSummary: React.FC<MockInterviewSummaryProps> = ({ onEdit, rea
     <Box sx={{ mt: 2 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
         <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700 }}>
-          Mock Interview Summary
+          AGAL - Mock Interview Summary
         </Typography>
         <Button
           variant="contained"

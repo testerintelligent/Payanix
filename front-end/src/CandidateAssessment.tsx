@@ -83,7 +83,7 @@ const sumFields = (
   fields: readonly (keyof Candidate)[]
 ) => fields.reduce((sum, field) => sum + (Number(c[field]) || 0), 0);
 
-export const getPreliminaryScore = (c: Candidate) =>
+const getPreliminaryScore = (c: Candidate) =>
   sumFields(c, PRELIMINARY_SCORE_FIELDS);
 
 export const getL1Score = (c: Candidate) => sumFields(c, L1_SCORE_FIELDS);
@@ -94,14 +94,14 @@ export const getTotalScore = (c: Candidate) =>
   getPreliminaryScore(c) + getL1Score(c) + getL2Score(c);
 
 const MAX_RATING = Math.max(...ratingOptions);
-export const PRELIMINARY_MAX_SCORE =
+const PRELIMINARY_MAX_SCORE =
   MAX_RATING * PRELIMINARY_SCORE_FIELDS.length;
 export const L1_MAX_SCORE = MAX_RATING * L1_SCORE_FIELDS.length;
 export const L2_MAX_SCORE = MAX_RATING * L2_SCORE_FIELDS.length;
 export const MAX_TOTAL_SCORE =
   PRELIMINARY_MAX_SCORE + L1_MAX_SCORE + L2_MAX_SCORE;
 
-export const emptyCandidate: Candidate = {
+const emptyCandidate: Candidate = {
   candidateId: "",
   candidateName: "",
   candidateEmail: "",

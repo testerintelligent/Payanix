@@ -6,6 +6,15 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerJsdoc = require('swagger-jsdoc');
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+  });
+  next();
+});
 app.use(cors());
 app.use(express.json());
 
@@ -33,7 +42,6 @@ app.use('/api', async (req, res, next) => {
     res.status(500).json({ error: 'Could not check your session.' });
   }
 });
-
 
 const path = require('path');
 const environment = process.env.NODE_ENV || 'development';
@@ -105,8 +113,20 @@ const candidateSchema = new mongoose.Schema({
   l2AttitudeTowardsLearning: { type: Number, enum: ratingValues, required: true },
   l2DevExperience: { type: Number, enum: ratingValues, required: true },
   l2Score: { type: Number },
+  // Email of the login that created the record; see requireOwnCandidate.
+  createdBy: { type: String, select: false },
 }, { timestamps: true });
 const Candidate = recruitmentConnection.model('Candidate', candidateSchema);
+
+// Copies only the model's own fields from a request body, so clients cannot send
+// update operators ("$unset", ...) or set fields the server manages.
+const SERVER_MANAGED_FIELDS = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'createdBy']);
+const pickModelFields = (model, body) =>
+  Object.fromEntries(
+    Object.keys(model.schema.paths)
+      .filter((field) => !SERVER_MANAGED_FIELDS.has(field) && Object.hasOwn(body, field))
+      .map((field) => [field, body[field]])
+  );
 
 // Atomic sequence counter used to generate employee IDs (EXP00001, EXP00002, ...).
 const counterSchema = new mongoose.Schema({
@@ -119,7 +139,7 @@ const nextEmpId = async () => {
   const counter = await Counter.findOneAndUpdate(
     { _id: 'empId' },
     { $inc: { seq: 1 } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
   return `EXP${String(counter.seq).padStart(5, '0')}`;
 };
@@ -141,6 +161,29 @@ const withEmpId = async (data, existing) => {
 // from the "registeredUser" collection.
 const DEMO_LOGIN_ID = process.env.DEMO_LOGIN_ID || '';
 const DEMO_LOGIN_PASSWORD = process.env.DEMO_LOGIN_PASSWORD || '';
+if (environment === 'production' && DEMO_LOGIN_PASSWORD === '12345') {
+  console.warn('WARNING: the demo Admin account uses the default password. Set DEMO_LOGIN_PASSWORD.');
+}
+
+// Slows down password guessing: after 10 failed logins for the same login ID from
+// the same address, further attempts are refused until 15 minutes after the first.
+const MAX_LOGIN_FAILURES = 10;
+const LOGIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+const loginFailures = new Map(); // key -> { count, resetAt }
+const loginFailureKey = (req, loginId) => `${req.ip}|${String(loginId).trim().toLowerCase()}`;
+const isLoginBlocked = (key) => {
+  const entry = loginFailures.get(key);
+  return Boolean(entry && entry.resetAt > Date.now() && entry.count >= MAX_LOGIN_FAILURES);
+};
+const recordLoginFailure = (key) => {
+  const now = Date.now();
+  loginFailures.forEach((entry, k) => {
+    if (entry.resetAt <= now) loginFailures.delete(k);
+  });
+  const entry = loginFailures.get(key) || { count: 0, resetAt: now + LOGIN_FAILURE_WINDOW_MS };
+  entry.count += 1;
+  loginFailures.set(key, entry);
+};
 
 // Accepts either the demo account or a user from the "registeredUser"
 // collection (login ID = the email ID used at sign-up).
@@ -149,8 +192,13 @@ app.post('/api/login', async (req, res) => {
   if (!loginId || !password) {
     return res.status(400).json({ error: 'Login ID and password are required.' });
   }
+  const failureKey = loginFailureKey(req, loginId);
+  if (isLoginBlocked(failureKey)) {
+    return res.status(429).json({ error: 'Too many failed logins. Please try again in 15 minutes.' });
+  }
   try {
     if (loginId === DEMO_LOGIN_ID && password === DEMO_LOGIN_PASSWORD) {
+      loginFailures.delete(failureKey);
       const sessionToken = await createSession({ email: String(loginId), role: 'Admin', isDemo: true });
       return res.json({
         success: true,
@@ -162,10 +210,12 @@ app.post('/api/login', async (req, res) => {
     }
     const user = await RegisteredUser.findOne({ email: String(loginId).trim().toLowerCase() });
     if (user && (await verifyPassword(String(password), user.passwordHash))) {
+      loginFailures.delete(failureKey);
       const { role, tileAccess } = serializeUser(user);
       const sessionToken = await createSession({ email: user.email, role });
       return res.json({ success: true, message: 'Login successful.', role, tileAccess, sessionToken });
     }
+    recordLoginFailure(failureKey);
     res.status(401).json({ error: 'Invalid login ID or password.' });
   } catch (err) {
     res.status(500).json({ error: 'Login failed.' });
@@ -267,24 +317,45 @@ const findRequestSession = async (req) => {
   return match ? UserSession.findOne({ tokenHash: hashToken(match[1]) }) : null;
 };
 
-// Allows the request only for a live session whose user is an Admin right now
-// (the role is re-read, so a demoted admin loses access straight away).
-const requireAdminSession = async (req, res, next) => {
+// What the session's user may do right now, or null when the user was deleted. Read
+// from the database each time, so changes on the User Access page apply straight away.
+const loadAccess = async (session) => {
+  if (session.isDemo) return { role: 'Admin', tiles: TILE_KEYS };
+  const user = await RegisteredUser.findOne({ email: session.email }, { role: 1, tileAccess: 1 });
+  if (!user) return null;
+  const { role, tileAccess } = serializeUser(user);
+  return { role, tiles: tileAccess };
+};
+
+// Middleware that lets a request through only when isAllowed(access) is true.
+// req.userSession is set by the /api session check at the top of this file.
+const requireAccess = (isAllowed, message) => async (req, res, next) => {
   try {
-    const session = req.userSession || (await findRequestSession(req));
-    if (!session) return res.status(401).json({ error: 'Your session has ended. Please log in again.' });
-    let isAdmin = session.isDemo;
-    if (!isAdmin) {
-      const user = await RegisteredUser.findOne({ email: session.email }, { role: 1 });
-      isAdmin = user?.role === 'Admin';
-    }
-    if (!isAdmin) return res.status(403).json({ error: 'Only an Admin can do this.' });
-    req.userSession = session;
+    const access = await loadAccess(req.userSession);
+    if (!access) return res.status(401).json({ error: 'Your session has ended. Please log in again.' });
+    if (!isAllowed(access)) return res.status(403).json({ error: message });
+    req.userAccess = access;
     next();
   } catch (err) {
-    res.status(500).json({ error: 'Could not check your session.' });
+    res.status(500).json({ error: 'Could not check your access.' });
   }
 };
+
+// The same rules the app's menus follow:
+// - requireTile: any role that was granted one of the tiles (form entry pages).
+// - requireViewer: Admins, and Managers granted the tile (summary pages).
+// - requireAdmin: Admins only (editing and deleting saved records, User Access).
+const requireTile = (...tiles) =>
+  requireAccess(
+    (access) => tiles.some((t) => access.tiles.includes(t)),
+    'You do not have access to this page.'
+  );
+const requireViewer = (tile) =>
+  requireAccess(
+    (access) => access.role !== 'User' && access.tiles.includes(tile),
+    'Only an Admin or Manager can view these records.'
+  );
+const requireAdmin = requireAccess((access) => access.role === 'Admin', 'Only an Admin can do this.');
 
 // Check-in from an open app. 401 tells the app to log out (session ended or expired).
 app.post('/api/session/heartbeat', async (req, res) => {
@@ -306,7 +377,7 @@ app.post('/api/logout', async (req, res) => {
 });
 
 // Live Users (Admin only): sessions whose app checked in recently.
-app.get('/api/live-sessions', requireAdminSession, async (req, res) => {
+app.get('/api/live-sessions', requireAdmin, async (req, res) => {
   try {
     const sessions = await UserSession.find({
       lastSeenAt: { $gte: new Date(Date.now() - LIVE_WINDOW_MS) },
@@ -327,7 +398,7 @@ app.get('/api/live-sessions', requireAdminSession, async (req, res) => {
 });
 
 // Live Users (Admin only): end another user's session, logging them out.
-app.delete('/api/live-sessions/:id', requireAdminSession, async (req, res) => {
+app.delete('/api/live-sessions/:id', requireAdmin, async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid session id.' });
   }
@@ -344,7 +415,7 @@ app.delete('/api/live-sessions/:id', requireAdminSession, async (req, res) => {
 });
 
 // User Access: list of registered users and their roles (password hashes are never returned).
-app.get('/api/registered-users', requireAdminSession, async (req, res) => {
+app.get('/api/registered-users', requireAdmin, async (req, res) => {
   try {
     const users = await RegisteredUser.find({}, USER_PUBLIC_FIELDS).sort({ createdAt: -1 });
     res.json(users.map(serializeUser));
@@ -354,7 +425,7 @@ app.get('/api/registered-users', requireAdminSession, async (req, res) => {
 });
 
 // User Access: change a registered user's role.
-app.patch('/api/registered-users/:id/role', requireAdminSession, async (req, res) => {
+app.patch('/api/registered-users/:id/role', requireAdmin, async (req, res) => {
   const { role } = req.body || {};
   if (!USER_ROLES.includes(role)) {
     return res.status(400).json({ error: `Role must be one of: ${USER_ROLES.join(', ')}.` });
@@ -366,7 +437,7 @@ app.patch('/api/registered-users/:id/role', requireAdminSession, async (req, res
     const user = await RegisteredUser.findByIdAndUpdate(
       req.params.id,
       { role },
-      { new: true, runValidators: true, projection: USER_PUBLIC_FIELDS }
+      { returnDocument: 'after', runValidators: true, projection: USER_PUBLIC_FIELDS }
     );
     if (!user) {
       return res.status(404).json({ error: 'User not found.' });
@@ -378,7 +449,7 @@ app.patch('/api/registered-users/:id/role', requireAdminSession, async (req, res
 });
 
 // User Access: set which home-page tiles a registered user may open.
-app.patch('/api/registered-users/:id/tile-access', requireAdminSession, async (req, res) => {
+app.patch('/api/registered-users/:id/tile-access', requireAdmin, async (req, res) => {
   const { tileAccess } = req.body || {};
   if (!Array.isArray(tileAccess) || tileAccess.some((t) => !TILE_KEYS.includes(t))) {
     return res
@@ -392,7 +463,7 @@ app.patch('/api/registered-users/:id/tile-access', requireAdminSession, async (r
     const user = await RegisteredUser.findByIdAndUpdate(
       req.params.id,
       { tileAccess: TILE_KEYS.filter((t) => tileAccess.includes(t)) },
-      { new: true, runValidators: true, projection: USER_PUBLIC_FIELDS }
+      { returnDocument: 'after', runValidators: true, projection: USER_PUBLIC_FIELDS }
     );
     if (!user) {
       return res.status(404).json({ error: 'User not found.' });
@@ -404,7 +475,7 @@ app.patch('/api/registered-users/:id/tile-access', requireAdminSession, async (r
 });
 
 // User Access: delete a registered user.
-app.delete('/api/registered-users/:id', requireAdminSession, async (req, res) => {
+app.delete('/api/registered-users/:id', requireAdmin, async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid user id.' });
   }
@@ -413,6 +484,7 @@ app.delete('/api/registered-users/:id', requireAdminSession, async (req, res) =>
     if (!user) {
       return res.status(404).json({ error: 'User not found.' });
     }
+    await UserSession.deleteMany({ email: user.email });
     res.json({ success: true, message: 'User deleted.', _id: user._id, email: user.email });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete user.' });
@@ -461,19 +533,19 @@ app.post('/api/register', async (req, res) => {
 });
 
 // CRUD Endpoints
-// Builds a training document from a request body. createdAt/updatedAt are
-// managed by Mongoose timestamps, so client-supplied values are dropped.
-const trainingPayload = (body) => {
-  const { createdAt, updatedAt, _id, __v, ...rest } = body;
-  return { ...rest, startDate: new Date(body.startDate), endDate: new Date(body.endDate) };
-};
+// Builds a training document from a request body.
+const trainingPayload = (body) => ({
+  ...pickModelFields(Training, body),
+  startDate: new Date(body.startDate),
+  endDate: new Date(body.endDate),
+});
 
-app.get('/api/trainings', async (req, res) => {
+app.get('/api/trainings', requireViewer('training'), async (req, res) => {
   const trainings = await Training.find();
   res.json(trainings);
 });
 
-app.post('/api/trainings', async (req, res) => {
+app.post('/api/trainings', requireTile('training'), async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
@@ -483,42 +555,42 @@ app.post('/api/trainings', async (req, res) => {
   res.status(201).json(training);
 });
 
-app.get('/api/trainings/employee/:empId', async (req, res) => {
+app.get('/api/trainings/employee/:empId', requireViewer('training'), async (req, res) => {
   const trainings = await Training.find({ empId: req.params.empId });
   res.json(trainings);
 });
 
-app.put('/api/trainings/:id', async (req, res) => {
+app.put('/api/trainings/:id', requireAdmin, async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
   const data = trainingPayload(req.body);
-  const training = await Training.findByIdAndUpdate(req.params.id, data, { new: true });
+  const training = await Training.findByIdAndUpdate(req.params.id, data, { returnDocument: 'after' });
   res.json(training);
 });
 
 // Updates a training record by empId rather than Mongo _id. If more than one
 // record exists for the employee, the first match is updated.
-app.put('/api/trainings/employee/:empId', async (req, res) => {
+app.put('/api/trainings/employee/:empId', requireAdmin, async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
   const data = trainingPayload(req.body);
-  const training = await Training.findOneAndUpdate({ empId: req.params.empId }, data, { new: true });
+  const training = await Training.findOneAndUpdate({ empId: req.params.empId }, data, { returnDocument: 'after' });
   if (!training) {
     return res.status(404).json({ error: 'No training record found for the given empId.' });
   }
   res.json(training);
 });
 
-app.delete('/api/trainings/:id', async (req, res) => {
+app.delete('/api/trainings/:id', requireAdmin, async (req, res) => {
   await Training.findByIdAndDelete(req.params.id);
   res.status(204).end();
 });
 
 // Deletes every training record for the given empId, i.e. the employee's
 // entire training history.
-app.delete('/api/trainings/employee/:empId', async (req, res) => {
+app.delete('/api/trainings/employee/:empId', requireAdmin, async (req, res) => {
   const result = await Training.deleteMany({ empId: req.params.empId });
   if (result.deletedCount === 0) {
     return res.status(404).json({ error: 'No training record found for the given empId.' });
@@ -527,10 +599,31 @@ app.delete('/api/trainings/employee/:empId', async (req, res) => {
 });
 
 // Candidate Assessment CRUD Endpoints
-app.get('/api/candidates', async (req, res) => {
+app.get('/api/candidates', requireViewer('hiring'), async (req, res) => {
   const candidates = await Candidate.find();
   res.json(candidates);
 });
+
+// Employee IDs and names only, for the EMP ID lookup on the Add Training form.
+app.get('/api/candidates/employees', requireTile('training', 'hiring'), async (req, res) => {
+  const employees = await Candidate.find(
+    { empId: { $nin: [null, ''] } },
+    { empId: 1, candidateName: 1 }
+  );
+  res.json(employees);
+});
+
+// The Candidate Assessment form saves a draft and then updates (or discards) it, so
+// everyone may change the records they created; other records are Admin only.
+const requireOwnCandidate = async (req, res, next) => {
+  const candidate = await Candidate.findById(req.params.id).select('+createdBy');
+  if (!candidate) return res.status(404).json({ error: 'Candidate record not found.' });
+  if (req.userAccess.role !== 'Admin' && candidate.createdBy !== req.userSession.email) {
+    return res.status(403).json({ error: 'You can only change candidate records you created.' });
+  }
+  req.candidate = candidate;
+  next();
+};
 
 // Empty date-input strings ('') would fail Mongoose's Date cast, so normalize
 // blank L1/L2 conducted dates to null before writing to the database.
@@ -561,7 +654,7 @@ const normalizeCandidateData = (body = {}) => {
   const l2Score = sumFields(body, L2_SCORE_FIELDS);
   const preliminaryScore = sumFields(body, ['writtenTestScore', 'groupDiscussionScore']);
   return {
-    ...body,
+    ...pickModelFields(Candidate, body),
     l1ConductedDate: body.l1ConductedDate || null,
     l2ConductedDate: body.l2ConductedDate || null,
     l1Score,
@@ -570,42 +663,44 @@ const normalizeCandidateData = (body = {}) => {
   };
 };
 
-app.post('/api/candidates', async (req, res) => {
+app.post('/api/candidates', requireTile('hiring'), async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
-  const candidate = new Candidate(await withEmpId(normalizeCandidateData(req.body), null));
+  const candidate = new Candidate({
+    ...(await withEmpId(normalizeCandidateData(req.body), null)),
+    createdBy: req.userSession.email,
+  });
   await candidate.save();
   res.status(201).json(candidate);
 });
 
-app.put('/api/candidates/:id', async (req, res) => {
+app.put('/api/candidates/:id', requireTile('hiring'), requireOwnCandidate, async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
-  const existing = await Candidate.findById(req.params.id);
   const candidate = await Candidate.findByIdAndUpdate(
     req.params.id,
-    await withEmpId(normalizeCandidateData(req.body), existing),
-    { new: true }
+    await withEmpId(normalizeCandidateData(req.body), req.candidate),
+    { returnDocument: 'after' }
   );
   res.json(candidate);
 });
 
-app.delete('/api/candidates/:id', async (req, res) => {
+app.delete('/api/candidates/:id', requireTile('hiring'), requireOwnCandidate, async (req, res) => {
   await Candidate.findByIdAndDelete(req.params.id);
   res.status(204).end();
 });
 
 // Gets candidate assessment records for a specific candidate by candidateId.
-app.get('/api/candidates/candidate/:candidateId', async (req, res) => {
+app.get('/api/candidates/candidate/:candidateId', requireViewer('hiring'), async (req, res) => {
   const candidates = await Candidate.find({ candidateId: req.params.candidateId });
   res.json(candidates);
 });
 
 // Updates a candidate assessment record by candidateId rather than Mongo _id.
 // If more than one record exists for the candidate, the first match is updated.
-app.put('/api/candidates/candidate/:candidateId', async (req, res) => {
+app.put('/api/candidates/candidate/:candidateId', requireAdmin, async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
     return res.status(400).json({ error: 'Request body is required.' });
   }
@@ -613,7 +708,7 @@ app.put('/api/candidates/candidate/:candidateId', async (req, res) => {
   const candidate = await Candidate.findOneAndUpdate(
     { candidateId: req.params.candidateId },
     await withEmpId(normalizeCandidateData(req.body), existing),
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!candidate) {
     return res.status(404).json({ error: 'No candidate record found for the given candidateId.' });
@@ -622,7 +717,7 @@ app.put('/api/candidates/candidate/:candidateId', async (req, res) => {
 });
 
 // Deletes every candidate assessment record for the given candidateId.
-app.delete('/api/candidates/candidate/:candidateId', async (req, res) => {
+app.delete('/api/candidates/candidate/:candidateId', requireAdmin, async (req, res) => {
   const result = await Candidate.deleteMany({ candidateId: req.params.candidateId });
   if (result.deletedCount === 0) {
     return res.status(404).json({ error: 'No candidate record found for the given candidateId.' });
@@ -654,14 +749,14 @@ const prismSchema = new mongoose.Schema({
 }, { timestamps: true });
 const Prism = prismConnection.model('Prism', prismSchema, 'prism');
 
-app.get('/api/prism', async (req, res) => {
+app.get('/api/prism', requireViewer('prism'), async (req, res) => {
   const records = await Prism.find().sort({ sessionDate: -1, createdAt: -1 });
   res.json(records);
 });
 
 // Distinct project, presenter and mentor names already saved, for the form's autocomplete.
 // Declared before /api/prism/:id so "names" is not treated as an id.
-app.get('/api/prism/names', async (req, res) => {
+app.get('/api/prism/names', requireTile('prism'), async (req, res) => {
   const sortNames = (names) =>
     names.filter((n) => typeof n === 'string' && n.trim()).sort((a, b) => a.localeCompare(b));
   const [projectNames, presenterNames, mentorNames] = await Promise.all([
@@ -674,6 +769,27 @@ app.get('/api/prism/names', async (req, res) => {
     presenterNames: sortNames(presenterNames),
     mentorNames: sortNames(mentorNames),
   });
+});
+
+// The words of a name, lower-cased and sorted, so "Priya Raman", "raman priya"
+// and "priya.raman" all compare equal.
+const nameKey = (name) =>
+  String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
+
+// PRISM feedback about the logged-in user only. Records hold no email, so the part
+// of the login email before "@" must match the whole presenter name; a partial match
+// is ignored so nobody sees another person's feedback.
+// Declared before /api/prism/:id so "mine" is not treated as an id.
+app.get('/api/prism/mine', requireTile('prism'), async (req, res) => {
+  const ownKey = nameKey(req.userSession.email.split('@')[0]);
+  if (!ownKey) return res.json([]);
+  const presenterNames = await Prism.distinct('presenterName');
+  const ownNames = presenterNames.filter((name) => nameKey(name) === ownKey);
+  const records = await Prism.find(
+    { presenterName: { $in: ownNames } },
+    { projectName: 1, presenterName: 1, mentorName: 1, areaOfImprovement: 1 }
+  ).sort({ sessionDate: -1, createdAt: -1 });
+  res.json(records);
 });
 
 // Picks the allowed PRISM fields from a request body and checks the ratings.
@@ -697,13 +813,13 @@ const parsePrismBody = (body) => {
   };
 };
 
-app.get('/api/prism/:id', async (req, res) => {
+app.get('/api/prism/:id', requireViewer('prism'), async (req, res) => {
   const record = await Prism.findById(req.params.id);
   if (!record) return res.status(404).json({ error: 'PRISM entry not found.' });
   res.json(record);
 });
 
-app.post('/api/prism', async (req, res) => {
+app.post('/api/prism', requireTile('prism'), async (req, res) => {
   const { data, error } = parsePrismBody(req.body);
   if (error) return res.status(400).json({ error });
   const record = new Prism(data);
@@ -718,12 +834,12 @@ app.post('/api/prism', async (req, res) => {
   res.status(201).json(record);
 });
 
-app.put('/api/prism/:id', async (req, res) => {
+app.put('/api/prism/:id', requireAdmin, async (req, res) => {
   const { data, error } = parsePrismBody(req.body);
   if (error) return res.status(400).json({ error });
   let record;
   try {
-    record = await Prism.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+    record = await Prism.findByIdAndUpdate(req.params.id, data, { returnDocument: 'after', runValidators: true });
   } catch (err) {
     if (err.name === 'ValidationError') {
       return res.status(400).json({ error: err.message });
@@ -734,7 +850,7 @@ app.put('/api/prism/:id', async (req, res) => {
   res.json(record);
 });
 
-app.delete('/api/prism/:id', async (req, res) => {
+app.delete('/api/prism/:id', requireAdmin, async (req, res) => {
   const record = await Prism.findByIdAndDelete(req.params.id);
   if (!record) return res.status(404).json({ error: 'PRISM entry not found.' });
   res.status(204).end();
@@ -787,14 +903,14 @@ const parseMockInterviewBody = (body) => {
   };
 };
 
-app.get('/api/mock-interviews', async (req, res) => {
+app.get('/api/mock-interviews', requireViewer('agal'), async (req, res) => {
   const records = await MockInterview.find().sort({ interviewDate: -1, createdAt: -1 });
   res.json(records);
 });
 
 // Distinct project, interviewer and candidate names already saved, for the form's
 // autocomplete. Declared before /api/mock-interviews/:id so "names" is not treated as an id.
-app.get('/api/mock-interviews/names', async (req, res) => {
+app.get('/api/mock-interviews/names', requireTile('agal'), async (req, res) => {
   const sortNames = (names) =>
     names.filter((n) => typeof n === 'string' && n.trim()).sort((a, b) => a.localeCompare(b));
   const [projectNames, interviewerNames, candidateNames] = await Promise.all([
@@ -809,7 +925,22 @@ app.get('/api/mock-interviews/names', async (req, res) => {
   });
 });
 
-app.get('/api/mock-interviews/:id', async (req, res) => {
+// Mock interview feedback about the logged-in user only, matched on the candidate
+// name in the same way as /api/prism/mine.
+// Declared before /api/mock-interviews/:id so "mine" is not treated as an id.
+app.get('/api/mock-interviews/mine', requireTile('agal'), async (req, res) => {
+  const ownKey = nameKey(req.userSession.email.split('@')[0]);
+  if (!ownKey) return res.json([]);
+  const candidateNames = await MockInterview.distinct('candidateName');
+  const ownNames = candidateNames.filter((name) => nameKey(name) === ownKey);
+  const records = await MockInterview.find(
+    { candidateName: { $in: ownNames } },
+    { forProject: 1, interviewerName: 1, candidateName: 1, detailedFeedback: 1 }
+  ).sort({ interviewDate: -1, createdAt: -1 });
+  res.json(records);
+});
+
+app.get('/api/mock-interviews/:id', requireViewer('agal'), async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid id.' });
   }
@@ -818,7 +949,7 @@ app.get('/api/mock-interviews/:id', async (req, res) => {
   res.json(record);
 });
 
-app.post('/api/mock-interviews', async (req, res) => {
+app.post('/api/mock-interviews', requireTile('agal'), async (req, res) => {
   const { data, error } = parseMockInterviewBody(req.body);
   if (error) return res.status(400).json({ error });
   const record = new MockInterview(data);
@@ -833,7 +964,7 @@ app.post('/api/mock-interviews', async (req, res) => {
   res.status(201).json(record);
 });
 
-app.put('/api/mock-interviews/:id', async (req, res) => {
+app.put('/api/mock-interviews/:id', requireAdmin, async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid id.' });
   }
@@ -841,7 +972,7 @@ app.put('/api/mock-interviews/:id', async (req, res) => {
   if (error) return res.status(400).json({ error });
   let record;
   try {
-    record = await MockInterview.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+    record = await MockInterview.findByIdAndUpdate(req.params.id, data, { returnDocument: 'after', runValidators: true });
   } catch (err) {
     if (err.name === 'ValidationError') {
       return res.status(400).json({ error: err.message });
@@ -852,7 +983,7 @@ app.put('/api/mock-interviews/:id', async (req, res) => {
   res.json(record);
 });
 
-app.delete('/api/mock-interviews/:id', async (req, res) => {
+app.delete('/api/mock-interviews/:id', requireAdmin, async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid id.' });
   }
@@ -868,7 +999,8 @@ const swaggerOptions = {
     info: {
       title: 'Employee Training API',
       version: '1.0.0',
-      description: 'API for managing employee training records',
+      description:
+        'API for managing employee training records. Entry endpoints need the matching tile; viewing saved records needs an Admin or Manager; editing and deleting them needs an Admin. Otherwise the answer is 403.',
     },
     servers: [
       { url: `${process.env.REACT_APP_API_BASE_URL || 'http://localhost'}:${process.env.PORT || 5002}` }
@@ -927,7 +1059,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         password:
  *           type: string
  *           format: password
- *           example: '12345'
+ *           example: your-password
  *     LoginResponse:
  *       type: object
  *       properties:
@@ -958,7 +1090,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  * /api/login:
  *   post:
  *     summary: Log in with the demo credentials or a registered user
- *     description: 'Validates loginId/password against the demo account (set by the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables; demo / 12345 in the development and production .env files) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. On success it starts a session (stored in the "userSession" collection) and returns its sessionToken. Send that token as "Authorization: Bearer <sessionToken>" on every other endpoint (use Authorize above); idle sessions are removed after 12 hours.'
+ *     description: 'Validates loginId/password against the demo account (set by the DEMO_LOGIN_ID/DEMO_LOGIN_PASSWORD environment variables) or against a user in the "registeredUser" collection, where loginId is the email ID used at sign-up. On success it starts a session (stored in the "userSession" collection) and returns its sessionToken. Send that token as "Authorization: Bearer <sessionToken>" on every other endpoint (use Authorize above); idle sessions are removed after 12 hours.'
  *     tags: [Auth]
  *     security: []
  *     requestBody:
@@ -1567,6 +1699,30 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 /**
  * @swagger
+ * /api/candidates/employees:
+ *   get:
+ *     summary: List employee IDs and names
+ *     description: Only the empId and candidateName of candidates who were given an employee ID, for the Add Training form.
+ *     tags: [Candidates]
+ *     responses:
+ *       200:
+ *         description: Employee IDs and names
+ */
+
+/**
+ * @swagger
+ * /api/prism/mine:
+ *   get:
+ *     summary: List the logged-in user's own PRISM feedback
+ *     description: Returns only records whose presenter name has the same words as the part of the login email before "@" (priya.raman@example.com matches "Priya Raman"). Only the project, presenter, mentor and area of improvement are included.
+ *     tags: [PRISM]
+ *     responses:
+ *       200:
+ *         description: The user's own records, newest session first (empty when no name matches)
+ */
+
+/**
+ * @swagger
  * components:
  *   schemas:
  *     PrismInput:
@@ -1875,6 +2031,18 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
  *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         description: PRISM entry not found
+ */
+
+/**
+ * @swagger
+ * /api/mock-interviews/mine:
+ *   get:
+ *     summary: List the logged-in user's own mock interview feedback
+ *     description: Returns only records whose candidate name has the same words as the part of the login email before "@" (priya.raman@example.com matches "Priya Raman"). Only the project, interviewer, candidate and detailed feedback are included.
+ *     tags: [Agal]
+ *     responses:
+ *       200:
+ *         description: The user's own records, newest interview first (empty when no name matches)
  */
 
 /**

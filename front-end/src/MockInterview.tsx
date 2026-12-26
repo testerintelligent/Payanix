@@ -183,7 +183,7 @@ const MockInterview: React.FC<MockInterviewProps> = ({ editingRecord, onEditDone
   return (
     <Box sx={{ mt: 2 }}>
       <Typography variant="h6" sx={{ color: "#6846C6", fontWeight: 700, mb: 2 }}>
-        {isEditing ? "Edit Mock Interview Feedback" : "Mock Interview Feedback Form"}
+        {isEditing ? "Edit Mock Interview Feedback" : "AGAL - Mock Interview Feedback Form- A little light of feedback shows you the way"}
       </Typography>
 
       <Paper

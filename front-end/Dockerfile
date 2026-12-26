@@ -1,12 +1,12 @@
 #use the official nodejs image for build the react app
-FROM node:18 AS build
+FROM node:24 AS build
 
 #set working directory
 WORKDIR /app
 
 #copy the package.json and install dependencies
-COPY package.json ./
-RUN npm install
+COPY package*.json ./
+RUN npm ci
 
 #copy the rest of the app code
 COPY . .
@@ -28,11 +28,9 @@ RUN npm run build
 #serve the app with nginx
 FROM nginx:alpine
 
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
 #copy the build folder to the nginx html folder
 COPY --from=build /app/build /usr/share/nginx/html
 
-EXPOSE 82
-
-
-
-
+EXPOSE 80

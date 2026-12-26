@@ -344,7 +344,7 @@
           "        header: { \"Content-Type\": \"application/json\" },",
           "        body: {",
           "            mode: \"raw\",",
-          "            raw: JSON.stringify({ loginId: \"demo\", password: \"12345\" })",
+          "            raw: JSON.stringify({ loginId: \"demo\", password: pm.variables.get(\"DEMO_LOGIN_PASSWORD\") || \"12345\" })",
           "        }",
           "    }, function (err, res) {",
           "        if (err || res.code !== 200) {",

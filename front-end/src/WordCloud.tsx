@@ -279,7 +279,7 @@ export const WordCloudCard: React.FC<{
         </Box>
       </Box>
       {/* Moves under the title when the card is too narrow for both. */}
-      {action && <Box sx={{ flex: "0 0 auto", ml: "auto" }}>{action}</Box>}
+      {action && <Box sx={{ flex: "0 0 auto", maxWidth: "100%", ml: "auto" }}>{action}</Box>}
     </Box>
     <Box sx={{ flex: "1 1 auto", minHeight: 0 }}>{children}</Box>
   </Paper>
