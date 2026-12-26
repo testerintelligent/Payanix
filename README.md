@@ -30,6 +30,6 @@ password of the demo Admin account; always set it on a server.
 
 | Role | Can do |
 | --- | --- |
-| User | Enter data in the granted tiles; see word clouds of their own feedback |
+| User | Enter data in the granted tiles; see the feedback word clouds, filtered by project and person |
 | Manager | The same, and view all records of the granted tiles |
 | Admin | Everything, including editing and deleting records and User Access |

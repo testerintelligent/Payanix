@@ -10,14 +10,15 @@ const ALL_PROJECTS = "";
 
 // "Ghilly" page of the PRISM tile: word clouds of mentor and presenter names,
 // and of the words used most in "Area of Improvement", filterable by project and presenter.
-// With ownOnly it shows just the "Area of Improvement" cloud, built from the
-// logged-in user's own records (the server picks them).
+// With feedbackOnly it shows just the "Area of Improvement" cloud and its filters, and loads
+// only the fields they need.
 type GhillyRecord = Pick<
   PrismRecord,
-  "projectName" | "presenterName" | "mentorName" | "areaOfImprovement"
->;
+  "projectName" | "presenterName" | "areaOfImprovement"
+> &
+  Partial<Pick<PrismRecord, "mentorName">>;
 
-const PrismGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
+const PrismGhilly: React.FC<{ feedbackOnly?: boolean }> = ({ feedbackOnly = false }) => {
   const [records, setRecords] = useState<GhillyRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [project, setProject] = useState<string>(ALL_PROJECTS);
@@ -25,10 +26,10 @@ const PrismGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
 
   useEffect(() => {
     axios
-      .get<GhillyRecord[]>(ownOnly ? `${PRISM_API_URL}/mine` : PRISM_API_URL)
+      .get<GhillyRecord[]>(feedbackOnly ? `${PRISM_API_URL}/word-cloud` : PRISM_API_URL)
       .then((res) => setRecords(res.data))
       .catch(() => setError("Could not load PRISM records."));
-  }, [ownOnly]);
+  }, [feedbackOnly]);
 
   const mentorWords = useMemo(() => buildWords(records.map((r) => r.mentorName)), [records]);
   const presenterWords = useMemo(
@@ -79,7 +80,7 @@ const PrismGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
         </Alert>
       )}
 
-      {!ownOnly && (
+      {!feedbackOnly && (
         <Box
           sx={{
             flex: "1 1 0",
@@ -120,11 +121,7 @@ const PrismGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
       <Box sx={{ flex: "1 1 0", minHeight: 0, display: "flex" }}>
         <WordCloudCard
           title="Area of Improvement Word Cloud"
-          description={
-            ownOnly
-              ? "Larger words appear more often in your own Area of Improvement feedback. Hover a word for its count."
-              : "Larger words appear more often in Area of Improvement. Hover a word for its count."
-          }
+          description="Larger words appear more often in Area of Improvement. Hover a word for its count."
           icon={<CloudIcon sx={{ color: "#6846C6" }} />}
           action={
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
@@ -145,25 +142,23 @@ const PrismGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
                   </MenuItem>
                 ))}
               </TextField>
-              {!ownOnly && (
-                <TextField
-                  select
-                  size="small"
-                  label="Presenter Name"
-                  value={presenter}
-                  onChange={(e) => setPresenter(e.target.value)}
-                  sx={{ minWidth: 220 }}
-                  SelectProps={{ displayEmpty: true }}
-                  InputLabelProps={{ shrink: true }}
-                >
-                  <MenuItem value={ALL_PRESENTERS}>All presenters</MenuItem>
-                  {presenterOptions.map((name) => (
-                    <MenuItem key={name.toLowerCase()} value={name}>
-                      {name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              )}
+              <TextField
+                select
+                size="small"
+                label="Presenter Name"
+                value={presenter}
+                onChange={(e) => setPresenter(e.target.value)}
+                sx={{ minWidth: 220 }}
+                SelectProps={{ displayEmpty: true }}
+                InputLabelProps={{ shrink: true }}
+              >
+                <MenuItem value={ALL_PRESENTERS}>All presenters</MenuItem>
+                {presenterOptions.map((name) => (
+                  <MenuItem key={name.toLowerCase()} value={name}>
+                    {name}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Box>
           }
         >
@@ -171,9 +166,7 @@ const PrismGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
             words={improvementWords}
             unit={["mention", "mentions"]}
             emptyMessage={
-              ownOnly
-                ? `No area of improvement recorded for you${project ? ` in ${project}` : " yet"}.`
-                : project || presenter
+              project || presenter
                 ? `No area of improvement recorded for ${[presenter, project].filter(Boolean).join(" in ")}.`
                 : "No area of improvement recorded yet."
             }

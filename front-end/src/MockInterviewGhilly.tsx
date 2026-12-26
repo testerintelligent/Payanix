@@ -10,14 +10,15 @@ const ALL_PROJECTS = "";
 
 // "Ghilly" page of the Agal tile: word clouds of interviewer and candidate names,
 // and of the words used most in "Detailed Feedback", filterable by project and candidate.
-// With ownOnly it shows just the "Detailed Feedback" cloud, built from the
-// logged-in user's own records (the server picks them).
+// With feedbackOnly it shows just the "Detailed Feedback" cloud and its filters, and loads
+// only the fields they need.
 type GhillyRecord = Pick<
   MockInterviewRecord,
-  "forProject" | "interviewerName" | "candidateName" | "detailedFeedback"
->;
+  "forProject" | "candidateName" | "detailedFeedback"
+> &
+  Partial<Pick<MockInterviewRecord, "interviewerName">>;
 
-const MockInterviewGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false }) => {
+const MockInterviewGhilly: React.FC<{ feedbackOnly?: boolean }> = ({ feedbackOnly = false }) => {
   const [records, setRecords] = useState<GhillyRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [project, setProject] = useState<string>(ALL_PROJECTS);
@@ -25,10 +26,10 @@ const MockInterviewGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false 
 
   useEffect(() => {
     axios
-      .get<GhillyRecord[]>(ownOnly ? `${MOCK_INTERVIEW_API_URL}/mine` : MOCK_INTERVIEW_API_URL)
+      .get<GhillyRecord[]>(feedbackOnly ? `${MOCK_INTERVIEW_API_URL}/word-cloud` : MOCK_INTERVIEW_API_URL)
       .then((res) => setRecords(res.data))
       .catch(() => setError("Could not load mock interview records."));
-  }, [ownOnly]);
+  }, [feedbackOnly]);
 
   const interviewerWords = useMemo(
     () => buildWords(records.map((r) => r.interviewerName)),
@@ -82,7 +83,7 @@ const MockInterviewGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false 
         </Alert>
       )}
 
-      {!ownOnly && (
+      {!feedbackOnly && (
         <Box
           sx={{
             flex: "1 1 0",
@@ -123,11 +124,7 @@ const MockInterviewGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false 
       <Box sx={{ flex: "1 1 0", minHeight: 0, display: "flex" }}>
         <WordCloudCard
           title="Detailed Feedback Word Cloud"
-          description={
-            ownOnly
-              ? "Larger words appear more often in your own Detailed Feedback. Hover a word for its count."
-              : "Larger words appear more often in Detailed Feedback. Hover a word for its count."
-          }
+          description="Larger words appear more often in Detailed Feedback. Hover a word for its count."
           icon={<CloudIcon sx={{ color: "#6846C6" }} />}
           action={
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
@@ -148,25 +145,23 @@ const MockInterviewGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false 
                   </MenuItem>
                 ))}
               </TextField>
-              {!ownOnly && (
-                <TextField
-                  select
-                  size="small"
-                  label="Candidate Name"
-                  value={candidate}
-                  onChange={(e) => setCandidate(e.target.value)}
-                  sx={{ minWidth: 220 }}
-                  SelectProps={{ displayEmpty: true }}
-                  InputLabelProps={{ shrink: true }}
-                >
-                  <MenuItem value={ALL_CANDIDATES}>All candidates</MenuItem>
-                  {candidateOptions.map((name) => (
-                    <MenuItem key={name.toLowerCase()} value={name}>
-                      {name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              )}
+              <TextField
+                select
+                size="small"
+                label="Candidate Name"
+                value={candidate}
+                onChange={(e) => setCandidate(e.target.value)}
+                sx={{ minWidth: 220 }}
+                SelectProps={{ displayEmpty: true }}
+                InputLabelProps={{ shrink: true }}
+              >
+                <MenuItem value={ALL_CANDIDATES}>All candidates</MenuItem>
+                {candidateOptions.map((name) => (
+                  <MenuItem key={name.toLowerCase()} value={name}>
+                    {name}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Box>
           }
         >
@@ -174,9 +169,7 @@ const MockInterviewGhilly: React.FC<{ ownOnly?: boolean }> = ({ ownOnly = false 
             words={feedbackWords}
             unit={["mention", "mentions"]}
             emptyMessage={
-              ownOnly
-                ? `No detailed feedback recorded for you${project ? ` in ${project}` : " yet"}.`
-                : project || candidate
+              project || candidate
                 ? `No detailed feedback recorded for ${[candidate, project].filter(Boolean).join(" in ")}.`
                 : "No detailed feedback recorded yet."
             }

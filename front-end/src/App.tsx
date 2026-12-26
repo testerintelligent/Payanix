@@ -131,7 +131,7 @@ function App() {
   // the data on every other page except User Access.
   // "User" can only open the form entry pages (Add Training, Candidate Assessment,
   // PRISM Entry) of the tiles granted on the User Access page, plus the PRISM and
-  // Agal Ghilly pages limited to the word cloud of their own feedback.
+  // Agal Ghilly pages limited to the feedback word cloud.
   const isAdmin = userRole === "Admin";
   const isManager = userRole === "Manager";
   const canViewSummaries = isAdmin || isManager;
@@ -1294,7 +1294,7 @@ function App() {
           )}
           {canViewSummaries && canAccess("prism") && showPrismDashboard && <PrismDashboard />}
           {canViewSummaries && canAccess("prism") && showPrismPerformance && <PrismPerformance />}
-          {canAccess("prism") && showPrismGhilly && <PrismGhilly ownOnly={!canViewSummaries} />}
+          {canAccess("prism") && showPrismGhilly && <PrismGhilly feedbackOnly={!canViewSummaries} />}
           {isAdmin && showUserAccess && <UserAccess />}
           {isAdmin && showLiveUsers && <LiveUsers />}
           {canAccess("onboarding") && showOnboarding && (
@@ -1332,7 +1332,7 @@ function App() {
             <MockInterviewPerformance />
           )}
           {canAccess("agal") && showMockInterviewGhilly && (
-            <MockInterviewGhilly ownOnly={!canViewSummaries} />
+            <MockInterviewGhilly feedbackOnly={!canViewSummaries} />
           )}
           {canViewSummaries && canAccess("training") && showTable && (
             <>

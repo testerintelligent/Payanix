@@ -771,23 +771,14 @@ app.get('/api/prism/names', requireTile('prism'), async (req, res) => {
   });
 });
 
-// The words of a name, lower-cased and sorted, so "Priya Raman", "raman priya"
-// and "priya.raman" all compare equal.
-const nameKey = (name) =>
-  String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
-
-// PRISM feedback about the logged-in user only. Records hold no email, so the part
-// of the login email before "@" must match the whole presenter name; a partial match
-// is ignored so nobody sees another person's feedback.
-// Declared before /api/prism/:id so "mine" is not treated as an id.
-app.get('/api/prism/mine', requireTile('prism'), async (req, res) => {
-  const ownKey = nameKey(req.userSession.email.split('@')[0]);
-  if (!ownKey) return res.json([]);
-  const presenterNames = await Prism.distinct('presenterName');
-  const ownNames = presenterNames.filter((name) => nameKey(name) === ownKey);
+// Data for the "Area of Improvement" word cloud, open to every role with the tile.
+// Only the fields the cloud and its filters need are sent; ratings and the rest of
+// each record stay behind requireViewer.
+// Declared before /api/prism/:id so "word-cloud" is not treated as an id.
+app.get('/api/prism/word-cloud', requireTile('prism'), async (req, res) => {
   const records = await Prism.find(
-    { presenterName: { $in: ownNames } },
-    { projectName: 1, presenterName: 1, mentorName: 1, areaOfImprovement: 1 }
+    {},
+    { _id: 0, projectName: 1, presenterName: 1, areaOfImprovement: 1 }
   ).sort({ sessionDate: -1, createdAt: -1 });
   res.json(records);
 });
@@ -925,17 +916,13 @@ app.get('/api/mock-interviews/names', requireTile('agal'), async (req, res) => {
   });
 });
 
-// Mock interview feedback about the logged-in user only, matched on the candidate
-// name in the same way as /api/prism/mine.
-// Declared before /api/mock-interviews/:id so "mine" is not treated as an id.
-app.get('/api/mock-interviews/mine', requireTile('agal'), async (req, res) => {
-  const ownKey = nameKey(req.userSession.email.split('@')[0]);
-  if (!ownKey) return res.json([]);
-  const candidateNames = await MockInterview.distinct('candidateName');
-  const ownNames = candidateNames.filter((name) => nameKey(name) === ownKey);
+// Data for the "Detailed Feedback" word cloud, open to every role with the tile
+// and limited in the same way as /api/prism/word-cloud.
+// Declared before /api/mock-interviews/:id so "word-cloud" is not treated as an id.
+app.get('/api/mock-interviews/word-cloud', requireTile('agal'), async (req, res) => {
   const records = await MockInterview.find(
-    { candidateName: { $in: ownNames } },
-    { forProject: 1, interviewerName: 1, candidateName: 1, detailedFeedback: 1 }
+    {},
+    { _id: 0, forProject: 1, candidateName: 1, detailedFeedback: 1 }
   ).sort({ interviewDate: -1, createdAt: -1 });
   res.json(records);
 });
@@ -1711,14 +1698,14 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 /**
  * @swagger
- * /api/prism/mine:
+ * /api/prism/word-cloud:
  *   get:
- *     summary: List the logged-in user's own PRISM feedback
- *     description: Returns only records whose presenter name has the same words as the part of the login email before "@" (priya.raman@example.com matches "Priya Raman"). Only the project, presenter, mentor and area of improvement are included.
+ *     summary: List the data for the Area of Improvement word cloud
+ *     description: Every PRISM record, with only its project, presenter and area of improvement. Open to any role with the PRISM tile.
  *     tags: [PRISM]
  *     responses:
  *       200:
- *         description: The user's own records, newest session first (empty when no name matches)
+ *         description: Word cloud data, newest session first
  */
 
 /**
@@ -2035,14 +2022,14 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 /**
  * @swagger
- * /api/mock-interviews/mine:
+ * /api/mock-interviews/word-cloud:
  *   get:
- *     summary: List the logged-in user's own mock interview feedback
- *     description: Returns only records whose candidate name has the same words as the part of the login email before "@" (priya.raman@example.com matches "Priya Raman"). Only the project, interviewer, candidate and detailed feedback are included.
+ *     summary: List the data for the Detailed Feedback word cloud
+ *     description: Every mock interview, with only its project, candidate and detailed feedback. Open to any role with the Agal tile.
  *     tags: [Agal]
  *     responses:
  *       200:
- *         description: The user's own records, newest interview first (empty when no name matches)
+ *         description: Word cloud data, newest interview first
  */
 
 /**
