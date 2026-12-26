@@ -26,7 +26,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DeleteIcon from "@mui/icons-material/Delete";
+import GroupsIcon from "@mui/icons-material/Groups";
+import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
+import PersonIcon from "@mui/icons-material/Person";
+import { StatCard } from "./ExecutiveDashboard";
 import { TILES, TileKey, USER_ROLES as ROLES, UserRole as Role } from "./Login";
 
 // Role badge colours in the Role column.
@@ -35,6 +40,13 @@ const ROLE_COLORS: Record<Role, { fg: string; bg: string }> = {
   Manager: { fg: "#fff", bg: "#2E7D6B" },
   User: { fg: "#6846C6", bg: "#F0EBFB" },
 };
+
+// Count cards at the top of the page, one per role after "Total Users".
+const ROLE_CARDS: { role: Role; label: string; icon: React.ReactNode; accent: string }[] = [
+  { role: "Admin", label: "Admins", icon: <AdminPanelSettingsIcon />, accent: "#00838f" },
+  { role: "Manager", label: "Managers", icon: <ManageAccountsIcon />, accent: "#2E7D6B" },
+  { role: "User", label: "Users", icon: <PersonIcon />, accent: "#4299e1" },
+];
 
 // Order the tiles are listed in the Tile Access column.
 const TILE_DISPLAY_ORDER: TileKey[] = ["prism", "agal", "hiring", "training", "onboarding"];
@@ -68,6 +80,8 @@ const formatDate = (value?: string) =>
 const UserAccess: React.FC = () => {
   const [users, setUsers] = useState<RegisteredUser[]>([]);
   const [loading, setLoading] = useState(true);
+  // The count cards stay hidden until the list has loaded, so they never show a false 0.
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -153,7 +167,10 @@ const UserAccess: React.FC = () => {
   useEffect(() => {
     axios
       .get<RegisteredUser[]>(`${process.env.REACT_APP_API_BASE_URL}/api/registered-users`)
-      .then((res) => setUsers(res.data))
+      .then((res) => {
+        setUsers(res.data);
+        setLoaded(true);
+      })
       .catch(() => setError("Could not load registered users."))
       .finally(() => setLoading(false));
   }, []);
@@ -170,13 +187,33 @@ const UserAccess: React.FC = () => {
         </Alert>
       )}
 
+      {loaded && (
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mb: 2 }}>
+          <StatCard
+            icon={<GroupsIcon />}
+            label="Total Users"
+            value={users.length}
+            accent="#6846C6"
+          />
+          {ROLE_CARDS.map(({ role, label, icon, accent }) => (
+            <StatCard
+              key={role}
+              icon={icon}
+              label={label}
+              value={users.filter((u) => u.role === role).length}
+              accent={accent}
+            />
+          ))}
+        </Box>
+      )}
+
       <TableContainer
         component={Paper}
         sx={{
           borderRadius: 3,
           border: "1px solid #E7E3F1",
           // Vertical scroll inside the table; the header row stays pinned.
-          maxHeight: "calc(100vh - 220px)",
+          maxHeight: "calc(100vh - 320px)",
           overflowY: "auto",
         }}
       >
