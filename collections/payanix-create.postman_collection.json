@@ -1,0 +1,610 @@
+{
+  "info": {
+    "_postman_id": "2c889dea-6aa6-4f93-aa47-067094157525",
+    "name": "Payanix - create",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "27551199"
+  },
+  "item": [
+    {
+      "name": "createEmployeeRecord",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function isExpired(token) {",
+              "    try {",
+              "        const payload = JSON.parse(atob(token.split(\".\")[1]));",
+              "        return Date.now() >= payload.exp * 1000;",
+              "    } catch (e) {",
+              "        return true; // unreadable token -> treat as expired",
+              "    }",
+              "}",
+              "",
+              "const existingToken = pm.environment.get(\"token\");",
+              "",
+              "if (!existingToken || isExpired(existingToken)) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"URL\") + \":5002/api/login\",",
+              "        method: \"POST\",",
+              "        header: { \"Content-Type\": \"application/json\" },",
+              "        body: {",
+              "            mode: \"raw\",",
+              "            raw: JSON.stringify({ loginId: \"demo\", password: \"12345\" })",
+              "        }",
+              "    }, function (err, res) {",
+              "        if (err) {",
+              "            console.error(\"Login failed:\", err);",
+              "        } else {",
+              "            pm.environment.set(\"token\", res.json().token);",
+              "        }",
+              "    });",
+              "}",
+              "const moment = require('moment');",
+              "const _ = require('lodash');",
+              "// Pull a random past timestamp and format it",
+              "let randomPastDate = pm.variables.replaceIn('{{$randomDatePast}}');",
+              "let formattedDate = moment(randomPastDate).format(\"YYYY-MM-DD\");",
+              "pm.variables.set(\"randomDate\", formattedDate);",
+              "",
+              "",
+              "",
+              "// Your list of static choices",
+              "var projectName  = [\"ABC\", \"CDE\", \"EFG\",\"HIJ\",\"KLM\"];",
+              "// Pick one randomly",
+              "var randomProject = _.sample(projectName);",
+              "// Set it to an environment or local variable",
+              "pm.environment.set(\"chosenProject\", randomProject);",
+              "",
+              "// Your list of COURCE choices",
+              "var coursetName  = [\"AI\", \"PYTHON\", \"PLAYWRIGHT\",\"GUIDEWIRE\"];",
+              "// Pick one randomly",
+              "var randomCourse = _.sample(coursetName);",
+              "// Set it to an environment or local variable",
+              "pm.environment.set(\"chosenCourse\", randomCourse);",
+              "",
+              "",
+              "// Your list of Training Type choices",
+              "var trainingType  = [\"Udemy\",\"Coursera\", \"Virtual\",\"Classroom\"];",
+              "// Pick one randomly",
+              "var randomTrainingType = _.sample(trainingType);",
+              "// Set it to an environment or local variable",
+              "pm.environment.set(\"chosenTrainingType\", randomTrainingType);",
+              "",
+              "",
+              "// Your list of static choices",
+              "var userRoles = [\"Completed\", \"In Progress\", \"Not Started\"];",
+              "// Pick one randomly",
+              "var randomRole = _.sample(userRoles);",
+              "// Set it to an environment or local variable",
+              "pm.environment.set(\"chosenRole\", randomRole);",
+              "",
+              "",
+              "// Pick the status first",
+              "const statuses = [\"Not Started\", \"In Progress\", \"Completed\"];",
+              "const chosenRole = statuses[Math.floor(Math.random() * statuses.length)];",
+              "pm.variables.set(\"chosenRole\", chosenRole);",
+              "",
+              "// Set percentCompleted based on status",
+              "//let chosenRole;",
+              "let percent;",
+              "if (chosenRole === \"Not Started\") {",
+              "    percent = 0;",
+              "} else if (chosenRole === \"Completed\") {",
+              "    percent = 100;   // optional: completed = 100",
+              "} else {",
+              "    percent = Math.floor(Math.random() * 100) + 1;  // 1 to 100",
+              "}",
+              "pm.variables.set(\"random_1_to_100\", percent);",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test(\"Successful POST request\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([201, 202]);",
+              "});",
+              ""
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"empId\": \"TG-{{$randomInt}}\",\n    \"employeeName\": \"{{$randomFullName}}\",\n    \"course\": \"{{chosenCourse}}\",\n    \"startDate\": \"{{randomDate}}\",\n    \"endDate\": \"{{randomDate}}\",\n    \"status\": \"{{chosenRole}}\",\n    \"trainerName\": \"{{$randomFullName}}\",\n    \"trainingType\": \"{{chosenTrainingType}}\",\n    \"percentCompleted\": {{random_1_to_100}},\n    \"projectName\": \"{{chosenProject}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{URL}}:5002/api/trainings/",
+          "host": [
+            "{{URL}}"
+          ],
+          "port": "5002",
+          "path": [
+            "api",
+            "trainings",
+            ""
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "createCandidate",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function isExpired(token) {",
+              "    try {",
+              "        const payload = JSON.parse(atob(token.split(\".\")[1]));",
+              "        return Date.now() >= payload.exp * 1000;",
+              "    } catch (e) {",
+              "        return true; // unreadable token -> treat as expired",
+              "    }",
+              "}",
+              "",
+              "const existingToken = pm.environment.get(\"token\");",
+              "",
+              "if (!existingToken || isExpired(existingToken)) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"URL\") + \":5002/api/login\",",
+              "        method: \"POST\",",
+              "        header: { \"Content-Type\": \"application/json\" },",
+              "        body: {",
+              "            mode: \"raw\",",
+              "            raw: JSON.stringify({ loginId: \"testing@testing.com\", password: \"testing\" })",
+              "        }",
+              "    }, function (err, res) {",
+              "        if (err) {",
+              "            console.error(\"Login failed:\", err);",
+              "        } else {",
+              "            pm.environment.set(\"token\", res.json().token);",
+              "        }",
+              "    });",
+              "}",
+              "",
+              "",
+              "",
+              "const moment = require('moment');",
+              "const _ = require('lodash');",
+              "",
+              "// Pull a random past timestamp and format it",
+              "let randomPastDate = pm.variables.replaceIn('{{$randomDatePast}}');",
+              "let formattedDate = moment(randomPastDate).format(\"YYYY-MM-DD\");",
+              "pm.variables.set(\"randomDate\", formattedDate);",
+              "",
+              "// Your list of static choices",
+              "var userDepartment = [\"CSE\", \"IT\", \"ECE\"];",
+              "var randomDepartment = _.sample(userDepartment);",
+              "pm.environment.set(\"chosenDepartment\", randomDepartment);",
+              "",
+              "// Your list of static choices",
+              "var userL1Status = [\"Selected\", \"Not Selected\", \"On Hold\"];",
+              "var randomL1Status = _.sample(userL1Status);",
+              "pm.environment.set(\"chosenL1Status\", randomL1Status);",
+              "",
+              "// Your list of static choices",
+              "var userL2Status = [\"Selected\", \"Not Selected\", \"On Hold\"];",
+              "var randomL2Status = _.sample(userL2Status);",
+              "pm.environment.set(\"chosenL2Status\", randomL2Status);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random_1_to_5\", randomNumber);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber1 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random1_1_to_5\", randomNumber1);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber2 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random2_1_to_5\", randomNumber2);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber3 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random3_1_to_5\", randomNumber3);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber4 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random4_1_to_5\", randomNumber4);",
+              "",
+              "",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Successful POST request\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([201, 202]);",
+              "});",
+              "",
+              "pm.test(\"Response time is less than 200ms\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"candidateId\": \"BUACS-{{$randomInt}}\",\n    \"candidateName\": \"{{$randomFullName}}\",\n    \"candidateEmail\": \"{{$randomEmail}}\",\n    \"course\": \"BE\",\n    \"department\": \"{{chosenDepartment}}\",    \n    \"writtenTestScore\": {{random_1_to_5}},\n    \"groupDiscussionScore\": {{random1_1_to_5}},\n    \"writtenTestStatus\": \"{{chosenL1Status}}\",\n    \"groupDiscussionStatus\": \"{{chosenL1Status}}\",\n    \"preliminaryTestsRemarks\": \"{{$randomAlphaNumeric}}\",\n    \"l1Communication\": {{random2_1_to_5}},\n    \"l1TechnicalSkill\": {{random3_1_to_5}},\n    \"l1ProgrammingLanguageSkill\": {{random4_1_to_5}},\n    \"l1DatabaseSkill\": {{random1_1_to_5}},\n    \"l1AttitudeTowardsLearning\": {{random2_1_to_5}},\n    \"l1DevExperience\": {{random3_1_to_5}},\n    \"l1Score\": {{random4_1_to_5}},\n    \"l1ConductedBy\": \"{{$randomFullName}}\",\n    \"l1ConductedDate\": \"{{randomDate}}\",\n    \"l1Status\": \"{{chosenL1Status}}\",\n    \"l1Remarks\": \"{{$randomAlphaNumeric}}\",\n    \"l2Communication\": {{random4_1_to_5}},\n    \"l2TechnicalSkill\": {{random3_1_to_5}},\n    \"l2ProgrammingLanguageSkill\": {{random_1_to_5}},\n    \"l2DatabaseSkill\": {{random1_1_to_5}},\n    \"l2AttitudeTowardsLearning\": {{random2_1_to_5}},\n    \"l2DevExperience\": {{random1_1_to_5}},\n    \"l2Score\": {{random4_1_to_5}},\n    \"l2ConductedBy\": \"{{$randomFullName}}\",\n    \"l2ConductedDate\": \"{{randomDate}}\",\n    \"l2Status\": \"{{chosenL2Status}}\",\n    \"l2Remarks\": \"{{$randomAlphaNumeric}}\"\n\n}",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{URL}}:5002/api/candidates/",
+          "host": [
+            "{{URL}}"
+          ],
+          "port": "5002",
+          "path": [
+            "api",
+            "candidates",
+            ""
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "createPRISMEntry",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.sendRequest({",
+              "    url: pm.variables.get(\"URL\") + \":5002/api/login\",",
+              "    method: \"POST\",",
+              "    header: { \"Content-Type\": \"application/json\" },",
+              "    body: {",
+              "        mode: \"raw\",",
+              "        raw: JSON.stringify({ loginId: \"testing@testing.com\", password: \"testing\" })",
+              "    }",
+              "}, function (err, res) {",
+              "    if (err) { console.error(\"Login failed:\", err); return; }",
+              "    const body = res.json();",
+              "    console.log(\"Login response:\", body);",
+              "    const sid = body.sessionToken || body.sessionToken || (body.data && body.data.sessionToken);",
+              "    if (!sid) { console.error(\"No sessionId in response\"); return; }",
+              "    pm.collectionVariables.set(\"sessionId\", sid);",
+              "});",
+              "",
+              "",
+              "const moment = require('moment');",
+              "const _ = require('lodash');",
+              "// Pull a random past timestamp and format it",
+              "let randomPastDate = pm.variables.replaceIn('{{$randomDatePast}}');",
+              "let formattedDate = moment(randomPastDate).format(\"YYYY-MM-DD\");",
+              "pm.variables.set(\"randomDate\", formattedDate);",
+              "",
+              "// Your list of static choices",
+              "var projectName  = [\"ABC\", \"CDE\", \"EFG\",\"HIJ\"];",
+              "// Pick one randomly",
+              "var randomProject = _.sample(projectName);",
+              "// Set it to an environment or local variable",
+              "pm.environment.set(\"chosenProject\", randomProject);",
+              "",
+              "var userFinalFeedback = [\"fillers\", \"Grammar\", \"Pronounciation\", \"Confidence\"];",
+              "var userFeedback = _.sample(userFinalFeedback);",
+              "pm.environment.set(\"userFeedbackText\", userFeedback);",
+              "",
+              "var mentorName = [\"Arun\", \"Siva\", \"Priya\", \"Thilothama\",\"Geetha\",\"Prem\",\"Balaji\",\"Prakash\",\"KiNi\"];",
+              "var usedMentorName = _.sample(mentorName);",
+              "pm.environment.set(\"mentorNameText\", usedMentorName);",
+              "",
+              "var presenterName = [\"Kavi\", \"Reya\", \"Madhu\", \"Leela\",\"Sampo\",\"Chelli\",\"Sella\",\"Ganesh\"];",
+              "var usedPresenterName = _.sample(presenterName);",
+              "pm.environment.set(\"presenterNameText\", usedPresenterName);",
+              "",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber1 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random1_1_to_5\", randomNumber1);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber2 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random2_1_to_5\", randomNumber2);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber3 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random3_1_to_5\", randomNumber3);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber4 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random4_1_to_5\", randomNumber4);",
+              "",
+              "// Generate a random integer between 1 and 5 (inclusive)",
+              "const randomNumber5 = _.random(1, 5);",
+              "// Save it as a local variable for the current request",
+              "pm.variables.set(\"random5_1_to_5\", randomNumber5);",
+              "",
+              "var overallStatus = [\"Good\", \"Need Improvement\"];",
+              "var optionOverallStatus = _.sample(overallStatus);",
+              "pm.environment.set(\"overallStatusText\",optionOverallStatus);",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Successful POST request\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([201, 202]);",
+              "});",
+              "",
+              "pm.test(\"Response time is less than 200ms\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(200);",
+              "});",
+              "",
+              "if (pm.response.code === 401 || pm.response.text().includes(\"session has ended\")) {",
+              "    pm.environment.unset(\"token\");",
+              "    console.log(\"Session ended - token cleared, resend the request\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{sessionId}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sessionDate\": \"{{randomDate}}\",\n  \"projectName\": \"{{chosenProject}}\",\n  \"presenterName\": \"{{presenterNameText}}\",\n  \"mentorName\": \"{{mentorNameText}}\",\n  \"activityType\": \"Practice\",\n  \"attendance\": \"Present\",\n  \"confidence\": {{random1_1_to_5}},\n  \"clarity\": {{random2_1_to_5}},\n  \"sentenceFormation\": {{random3_1_to_5}},\n  \"grammar\": {{random4_1_to_5}},\n  \"pronunciation\": {{random5_1_to_5}},\n  \"overallFeedback\": \"{{overallStatusText}}\",\n  \"areaOfImprovement\": \"{{userFeedbackText}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{URL}}:5002/api/prism/",
+          "host": [
+            "{{URL}}"
+          ],
+          "port": "5002",
+          "path": [
+            "api",
+            "prism",
+            ""
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "createAGALEntry",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.sendRequest({",
+              "    url: pm.variables.get(\"URL\") + \":5002/api/login\",",
+              "    method: \"POST\",",
+              "    header: { \"Content-Type\": \"application/json\" },",
+              "    body: {",
+              "        mode: \"raw\",",
+              "        raw: JSON.stringify({ loginId: \"testing@testing.com\", password: \"testing\" })",
+              "    }",
+              "}, function (err, res) {",
+              "    if (err) { console.error(\"Login failed:\", err); return; }",
+              "    const body = res.json();",
+              "    console.log(\"Login response:\", body);",
+              "    const sid = body.sessionToken || body.sessionToken || (body.data && body.data.sessionToken);",
+              "    if (!sid) { console.error(\"No sessionId in response\"); return; }",
+              "    pm.collectionVariables.set(\"sessionId\", sid);",
+              "});",
+              "",
+              "",
+              "const moment = require('moment');",
+              "const _ = require('lodash');",
+              "// Pull a random past timestamp and format it",
+              "let randomPastDate = pm.variables.replaceIn('{{$randomDatePast}}');",
+              "let formattedDate = moment(randomPastDate).format(\"YYYY-MM-DD\");",
+              "pm.variables.set(\"randomDate\", formattedDate);",
+              "",
+              "// Your list of static choices",
+              "var projectName  = [\"ABC\", \"CDE\", \"EFG\",\"HIJ\"];",
+              "// Pick one randomly",
+              "var randomProject = _.sample(projectName);",
+              "// Set it to an environment or local variable",
+              "pm.environment.set(\"chosenProject\", randomProject);",
+              "",
+              "var userFinalFeedback = [\"fillers\", \"Grammar\", \"Pronounciation\", \"Confidence\",\"aviod pause\",\"pitch\"];",
+              "var userFeedback = _.sample(userFinalFeedback);",
+              "pm.environment.set(\"userFeedbackText\", userFeedback);",
+              "",
+              "var mentorName = [\"Arun\", \"Siva\", \"Priya\", \"Thilothama\"];",
+              "var usedMentorName = _.sample(mentorName);",
+              "pm.environment.set(\"mentorNameText\", usedMentorName);",
+              "",
+              "var presenterName = [\"Kavi\", \"Reya\", \"Madhu\", \"Leela\"];",
+              "var usedPresenterName = _.sample(presenterName);",
+              "pm.environment.set(\"presenterNameText\", usedPresenterName);",
+              "",
+              "var communicationSkills = [\"Good\", \"Needs Improvement\"];",
+              "var optionCommunicationSkills = _.sample(communicationSkills);",
+              "pm.environment.set(\"communicationSkillText\",optionCommunicationSkills);",
+              "",
+              "var confidenceLevel = [\"Good\", \"Needs Improvement\"];",
+              "var optionConfidenceLevel = _.sample(confidenceLevel);",
+              "pm.environment.set(\"confidenceLevelText\",optionConfidenceLevel);",
+              "",
+              "var overallStatus = [\"Good\", \"Needs Improvement\"];",
+              "var optionOverallStatus = _.sample(overallStatus);",
+              "pm.environment.set(\"overallStatusText\",optionOverallStatus);",
+              "",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Successful POST request\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([201, 202]);",
+              "});",
+              "",
+              "pm.test(\"Response time is less than 200ms\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(200);",
+              "});",
+              "",
+              "if (pm.response.code === 401 || pm.response.text().includes(\"session has ended\")) {",
+              "    pm.environment.unset(\"token\");",
+              "    console.log(\"Session ended - token cleared, resend the request\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{sessionId}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"interviewDate\": \"{{randomDate}}\",\n  \"forProject\": \"{{chosenProject}}\",\n  \"interviewerName\": \"{{presenterNameText}}\",\n  \"candidateName\": \"{{mentorNameText}}\",\n  \"interviewStream\": \"Functional\",\n  \"subStreams\": [\"GW - PC\"],\n  \"communicationSkills\": \"{{communicationSkillText}}\",\n  \"confidenceLevel\": \"{{confidenceLevelText}}\",\n  \"overallStatus\": \"{{overallStatusText}}\",\n  \"detailedFeedback\": \"{{userFeedbackText}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{URL}}:5002/api/mock-interviews/",
+          "host": [
+            "{{URL}}"
+          ],
+          "port": "5002",
+          "path": [
+            "api",
+            "mock-interviews",
+            ""
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "sessionId",
+      "value": ""
+    }
+  ]
+}
