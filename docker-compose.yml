@@ -48,7 +48,7 @@
       entrypoint:
         - newman
         - run
-        - Payanix.postman_collection.json
+        - payanix-create.postman_collection.json
         - -e
         - Payanix-${NEWMAN_ENV:-Local}.postman_environment.json
         - -n
